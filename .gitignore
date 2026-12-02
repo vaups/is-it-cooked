@@ -1,0 +1,16 @@
+# Build output
+/dist/
+/obj/
+/bin/
+
+# Downloaded by tools/get-deps.ps1 (never commit third-party binaries)
+/lib/
+
+# Local leftovers
+*.zip
+*.log
+*.tmp
+Thumbs.db
+desktop.ini
+.vs/
+.vscode/

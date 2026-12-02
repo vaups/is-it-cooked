@@ -1,0 +1,25 @@
+name: Feature idea
+description: Suggest a new check, sensor, test or improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: For example "I couldn't tell whether my PSU was the problem".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What should the app do or show? Plain English is perfect.
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Helping out
+      options:
+        - label: I'd like to try building this myself (see CONTRIBUTING.md)
+        - label: I can test it on my hardware

@@ -1,0 +1,44 @@
+name: Bug report
+description: Something doesn't work, crashes, or shows a wrong value
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping! Please search the existing issues first in case it's already reported.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      placeholder: "1.0.0 (shown in Settings > Apps > Installed apps)"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 24H2"
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware
+      description: CPU, motherboard, GPU and RAM. The "Your PC" section at the bottom of the Overview page lists them.
+  - type: checkboxes
+    id: mode
+    attributes:
+      label: Setup
+      options:
+        - label: I ran the app as administrator
+        - label: The PawnIO sensor driver is installed
+  - type: textarea
+    id: report
+    attributes:
+      label: Report, screenshots or logs
+      description: Optional but very helpful. Overview > "Save full report" creates a .txt you can attach. Check it for anything you consider private first.

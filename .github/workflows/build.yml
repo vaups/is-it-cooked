@@ -1,0 +1,51 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # only used to publish a release when a v* tag is pushed
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get dependencies (pinned, SHA-256 checked)
+        shell: powershell
+        run: ./tools/get-deps.ps1
+
+      - name: Build
+        shell: powershell
+        run: ./build.ps1
+
+      - name: Smoke tests
+        shell: powershell
+        run: |
+          ./dist/cli/IsItCookedCli.exe --cpu 10
+          if ($LASTEXITCODE -ne 0) { throw 'CPU test failed' }
+          ./dist/cli/IsItCookedCli.exe --mem 512 --passes 1
+          if ($LASTEXITCODE -ne 0) { throw 'Memory test failed' }
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: IsItCooked
+          path: |
+            dist/IsItCooked-Setup.exe
+            dist/IsItCooked.exe
+            dist/*.zip
+
+      - name: Publish release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = (Get-ChildItem dist/*.zip | Select-Object -First 1).FullName
+          gh release create $env:GITHUB_REF_NAME dist/IsItCooked-Setup.exe dist/IsItCooked.exe $zip --title "Is It Cooked? $env:GITHUB_REF_NAME" --generate-notes

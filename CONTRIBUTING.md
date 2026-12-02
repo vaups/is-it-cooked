@@ -1,0 +1,92 @@
+﻿# Contributing to Is It Cooked?
+
+Thanks for wanting to help! You don't need to be a programmer: some of the most useful help is testing on different hardware and making explanations clearer.
+
+## Ways to help
+
+- **Report a bug.** Open an [issue](../../issues/new/choose) with the bug template. A report from *Overview → Save full report* helps a lot. Read it first and remove anything you consider private.
+- **Test on your hardware.** Different CPUs, GPUs, motherboards and fan controllers expose different sensors. "Here's what my Intel/AMD/whatever PC shows" issues are gold.
+- **Improve the words.** Findings, tips and the tutorial should make sense to someone who has never opened a PC. Clearer wording is a great first pull request.
+- **Write code.** Pick an issue labelled `good first issue` or `help wanted`, or suggest your own idea first.
+
+For anything bigger than a small fix, **open an issue to discuss it before you start**, so nobody spends a weekend on something that can't be merged.
+
+## Set up (5 minutes)
+
+You need **Windows 10 or 11 (64-bit)**, **PowerShell** and **Git**. No Visual Studio and no .NET SDK: the project builds with the C# compiler that ships with Windows.
+
+```powershell
+git clone https://github.com/<your-username>/is-it-cooked.git   # your fork of github.com/vaups/is-it-cooked
+cd is-it-cooked
+.\tools\get-deps.ps1     # downloads pinned sensor libraries into lib\ (SHA-256 checked)
+.\build.ps1              # builds everything into dist\
+.\dist\IsItCooked.exe    # run it
+```
+
+If PowerShell refuses to run the scripts, use `powershell -ExecutionPolicy Bypass -File .\build.ps1` (and the same for `get-deps.ps1`).
+
+Any editor works. VS Code with the C# extension is nice for highlighting. Remember the language rule below, because the editor won't warn you.
+
+## How the code is organised
+
+| Path | What's in it |
+|---|---|
+| `src/MainForm*.cs` | The window: sidebar, pages, tiles, theme (`MainForm.Theme.cs`) |
+| `src/SystemInfo.cs` | Inventory and the **findings** behind the Overview cards |
+| `src/EventScanner.cs` | Reads Windows event logs and error reports for crashes |
+| `src/DumpAnalyzer.cs`, `BugChecks.cs` | Crash dump parser and stop-code explanations |
+| `src/Hw.cs`, `LhmBridge.cs`, `Sensors.cs` | Sensor readings: LibreHardwareMonitor → HWiNFO → Windows/NVML fallbacks |
+| `src/CpuTest.cs`, `MemTest.cs`, `DiskTest.cs` | The stability tests |
+| `src/PawnIo.cs` | Downloads and signature-checks the optional sensor driver |
+| `src/Program.cs` | Startup and the command-line mode |
+| `setup/Setup.cs` | The installer wizard and uninstaller |
+| `assets/` | Logo (`logo.svg`), icon, and `make-icon.ps1` to regenerate them |
+| `tools/get-deps.ps1` | Fetches the third-party libraries |
+
+## Code rules
+
+1. **C# 5 only.** Windows' built-in compiler (`csc.exe` from .NET Framework 4.x) only understands C# 5. Don't use:
+   string interpolation `$"..."` (use `string.Format`), `?.` and `??=`, expression-bodied members `=>`, `nameof`, `out var`, tuples `(a, b)`, pattern matching (`is Foo f`), local functions, `using static`, auto-property initializers, or exception filters (`when`).
+   Lambdas, LINQ, generics, `var` and `??` are fine. The build fails loudly if you slip, so just run `.\build.ps1`.
+2. **Never change the user's system on your own.** Explain the fix and let the user apply it. The only allowed network access is the user-requested PawnIO download in `PawnIo.cs`.
+3. **Fail gracefully.** No admin rights, no NVIDIA GPU, no sensor driver, an old Windows build: the app must keep working and say what's missing, never crash.
+4. **Plain English in the UI.** Short sentences and no jargon without an explanation. Write "the GPU driver crashed", not "nvlddmkm raised 0xC0000005".
+5. **Match the style around you.** Four-space indents, braces on new lines, small focused methods, comments that explain *why*.
+
+## Testing your change
+
+```powershell
+.\build.ps1
+.\dist\cli\IsItCookedCli.exe --cpu 10              # CPU test engine
+.\dist\cli\IsItCookedCli.exe --mem 512 --passes 1   # memory test engine
+.\dist\cli\IsItCookedCli.exe --hw                   # every sensor reading
+.\dist\cli\IsItCookedCli.exe --report               # findings (run as admin for full data)
+```
+
+Then open the pages you changed. Some handy test switches:
+
+- `ISITCOOKED_PAGE=<n>` (environment variable) opens a page directly: 0 Overview, 1 Crashes, 2 CPU … 8 CPU test, 9 Memory test, 10 Drive test.
+- `IsItCooked-Setup.exe /test:<folder> /dir:<folder>\inst` runs the real installer but puts shortcuts in `<folder>`, skips the *Settings > Apps* entry and the driver. Remove it again with `Uninstall.exe /uninstall /silent /test:<folder>`.
+- To try Limited mode on an admin account: `$env:__COMPAT_LAYER='RunAsInvoker'; .\dist\IsItCooked.exe`.
+
+If you can, test both **as administrator** and **without**.
+
+## Sending a pull request
+
+1. Fork the repo and create a branch: `git checkout -b fix/fan-names-on-asus`.
+2. Make focused commits with short, imperative messages ("Add NVMe temperature warning", not "stuff").
+3. Push and open a pull request. Fill in the template: what changed, how you tested, and which hardware you tested on. Add screenshots for UI changes.
+4. GitHub automatically builds your PR and runs the smoke tests. A green check is required.
+5. A maintainer reviews it. Small follow-up changes are normal; don't be discouraged!
+
+By contributing, you agree that your contribution is released under the project's license, GPL-3.0-or-later (see [LICENSE](LICENSE)).
+
+## Releasing (maintainers)
+
+1. Update the version in `src/AssemblyInfo.cs`, `setup/Setup.cs` (the `Version` constant and the assembly attributes), `app.manifest` and `setup/setup.manifest`.
+2. Commit, then tag and push: `git tag v1.1.0` and `git push origin v1.1.0`.
+3. GitHub Actions builds everything and publishes a release with the installer, the portable exe and the share zip.
+
+## Questions?
+
+Open an issue. Be kind, and see the [code of conduct](CODE_OF_CONDUCT.md).

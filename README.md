@@ -1,0 +1,100 @@
+﻿<p align="center">
+  <img src="assets/logo.svg" width="128" alt="Is It Cooked? logo: a CPU chip with a flame">
+</p>
+
+<h1 align="center">Is It Cooked?</h1>
+
+<p align="center">
+  <b>Find out before it is.</b><br>
+  A free, open-source PC health &amp; stability checker for Windows 10 and 11.
+</p>
+
+<p align="center">
+  <a href="https://github.com/vaups/is-it-cooked/actions/workflows/build.yml"><img src="https://github.com/vaups/is-it-cooked/actions/workflows/build.yml/badge.svg" alt="Build status"></a>
+  <a href="https://github.com/vaups/is-it-cooked/releases/latest"><img src="https://img.shields.io/github/v/release/vaups/is-it-cooked" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License: GPL-3.0"></a>
+</p>
+
+<p align="center">
+  <a href="../../releases/latest"><b>Download</b></a> ·
+  <a href="docs/TUTORIAL.md">Tutorial</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a> ·
+  <a href="https://ko-fi.com/vaups">Support on Ko-fi</a>
+</p>
+
+![The Overview page: a verdict and six health cards](docs/images/overview.png)
+
+Your PC crashed, froze, stutters or runs hot, and you want to know **why**, in plain English. Is It Cooked? reads Windows' crash logs, your hardware sensors and your drives, runs stability tests, and gives your PC a verdict:
+
+| Verdict | Meaning |
+|---|---|
+| 🟢 **Not cooked** | All good. |
+| 🟡 **Getting toasty** | Worth a look soon. |
+| 🔴 **Cooked** | Needs attention. The app tells you what to try. |
+
+## What it does
+
+- **Crash detective**: finds blue screens, freezes and GPU driver crashes, and names the driver that crashed. No WinDbg needed.
+- **Live sensors**: per-core CPU temperature, power and clocks; GPU (including hot spot and memory temperature); RAM, drives, voltage rails and fans. Every reading shows current, min and max.
+- **Stability tests**: CPU (all cores, or one core at a time), RAM and drive write tests, each ending in a clear PASS or FAIL.
+- **Drive health**: life left, data written, temperatures, and whether normal apps can actually write to each drive.
+- **Plain-English findings**: what's wrong, why it matters, and how to fix it.
+- **No telemetry, no account, no ads.** Free.
+
+## Install
+
+1. Download **IsItCooked-Setup.exe** from the [latest release](../../releases/latest).
+2. Run it. Windows may say *"Windows protected your PC"* because the app isn't code-signed. Click **More info → Run anyway**.
+3. Follow the wizard. Tick **Install the sensor driver** to get CPU temperatures, voltages and fans.
+
+Needs 64-bit Windows 10 or 11. Prefer not to install anything? The same release has **IsItCooked.exe**, a single portable file.
+
+New here? The **[tutorial](docs/TUTORIAL.md)** gets you going in 5 minutes, then goes as deep as you like.
+
+## Screenshots
+
+| CPU, per core | GPU | Crash history |
+|---|---|---|
+| ![CPU page](docs/images/cpu.png) | ![GPU page](docs/images/gpu.png) | ![Crashes page](docs/images/crashes.png) |
+| **Drives** | **Stability test** | **Installer** |
+| ![Storage page](docs/images/storage.png) | ![CPU test page](docs/images/cpu-test.png) | ![Installer](docs/images/installer.png) |
+
+## FAQ
+
+**Is it safe?**
+The app reads logs and sensors and never changes Windows settings on its own. It uses the internet for one thing: when you ask for the sensor driver, it downloads PawnIO's official installer and checks the file's digital signature before running it. The code is all here to read.
+
+**Why does Windows or my antivirus warn about it?**
+New programs that aren't code-signed (signing certificates cost money every year) get the SmartScreen warning. Some antivirus tools also flag unknown installers by mistake. If that happens, please [open an issue](../../issues).
+
+**Why does it ask for administrator rights?**
+Crash dumps, drive health and CPU sensors need them. Without admin rights it still runs in *Limited mode* and shows what it can.
+
+**What is PawnIO?**
+A small, signed, open-source driver that lets hardware monitors read CPU temperature, per-core power, motherboard voltages and fans. LibreHardwareMonitor uses it too. It's optional, and you can remove it any time from *Settings > Apps*.
+
+**Mac, Linux, ARM laptops?**
+No. It needs 64-bit Windows 10 or 11.
+
+## Build it yourself
+
+No Visual Studio or SDK needed. It builds with the C# compiler that's already in Windows:
+
+```powershell
+git clone <this repository's URL>
+cd is-it-cooked
+.\tools\get-deps.ps1   # downloads the pinned sensor libraries (SHA-256 checked)
+.\build.ps1            # creates dist\IsItCooked.exe, the installer and a share zip
+```
+
+## Contributing
+
+Bug reports, testing on different hardware, better explanations and code are all welcome. Start with **[CONTRIBUTING.md](CONTRIBUTING.md)**. Please follow the [code of conduct](CODE_OF_CONDUCT.md), and report security issues privately ([SECURITY.md](SECURITY.md)).
+
+## Support the project
+
+If Is It Cooked? saved your PC (or your sanity), you can **[buy me a coffee on Ko-fi](https://ko-fi.com/vaups)**. Totally optional: the app stays free.
+
+## License and credits
+
+Released under the **GNU General Public License v3.0** (see [LICENSE](LICENSE)): use it, change it and share it freely. If you share a modified version, it has to stay open source under the same license. Sensors come from [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) and other open-source parts, listed with their licenses in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
