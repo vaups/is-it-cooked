@@ -14,8 +14,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Is It Cooked? Setup")]
 [assembly: AssemblyProduct("Is It Cooked?")]
 [assembly: AssemblyDescription("Installs Is It Cooked? - the PC health & stability checker")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 namespace IsItCooked.Setup
 {
@@ -24,16 +24,20 @@ namespace IsItCooked.Setup
     ///  - IsItCooked-Setup.exe: has IsItCooked.exe + Uninstall.exe embedded ("payload.*" resources) and shows the wizard.
     ///  - Uninstall.exe: no payload, so it always runs the uninstaller. It is copied into the install folder.
     /// Switches: /silent  /dir:&lt;folder&gt;  /driver  /nodriver  /uninstall  /log:&lt;file&gt;  /test:&lt;folder&gt; (shortcuts go there, no registry entry).
+    /// In-app updates use /silent /update /waitpid:&lt;pid&gt; /relaunch: wait for the app to close, replace the files
+    /// (no shortcuts or driver), refresh the Settings > Apps entry only if it belongs to this folder, then reopen the app.
     /// </summary>
     static class Installer
     {
-        public const string Version = "1.0.0";
+        public const string Version = "1.1.0";
         public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\IsItCooked";
+        public const string SettingsKey = @"Software\IsItCooked";   // the app's own settings (update checks)
 
         public class Options
         {
             public string Dir;
             public bool Desktop = true, StartMenu = true, Driver;
+            public bool Update;        // in-app update: files only, keep the user's shortcuts as they are
             public string TestDir;     // test mode: shortcuts here, no Apps & features entry
         }
 
@@ -139,7 +143,8 @@ namespace IsItCooked.Setup
                 if (o.Desktop) Shortcut(Path.Combine(ShortcutDir(o, true), "Is It Cooked.lnk"), exe, log);
                 if (o.StartMenu) Shortcut(Path.Combine(ShortcutDir(o, false), "Is It Cooked.lnk"), exe, log);
                 progress(60);
-                if (o.TestDir == null) { Register(o.Dir, app.Length); log("Added it to Settings > Apps (for uninstalling)."); }
+                if (o.Update) { if (UpdateRegistration(o.Dir, app.Length)) log("Updated the version shown in Settings > Apps."); }
+                else if (o.TestDir == null) { Register(o.Dir, app.Length); log("Added it to Settings > Apps (for uninstalling)."); }
                 else log("Test mode: no Apps & features entry.");
                 progress(70);
                 if (o.Driver) InstallDriver(log);
@@ -190,6 +195,20 @@ namespace IsItCooked.Setup
             }
         }
 
+        /// <summary>Update mode: refresh the existing Settings > Apps entry, but only when it belongs to this folder
+        /// (an update must never create an entry, or take over one that points somewhere else).</summary>
+        static bool UpdateRegistration(string dir, long size)
+        {
+            using (var k = Registry.CurrentUser.OpenSubKey(UninstallKey, true))
+            {
+                var loc = k == null ? null : k.GetValue("InstallLocation") as string;
+                if (loc == null || !string.Equals(loc.TrimEnd('\\'), dir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return false;
+                k.SetValue("DisplayVersion", Version);
+                k.SetValue("EstimatedSize", (int)(size / 1024) + 64, RegistryValueKind.DWord);
+                return true;
+            }
+        }
+
         /// <summary>Downloads PawnIO's official installer, checks its signature (see PawnIo.cs), then runs it.</summary>
         static void InstallDriver(Action<string> log)
         {
@@ -221,8 +240,13 @@ namespace IsItCooked.Setup
             var o = new Options { TestDir = testDir };
             foreach (bool desktop in new[] { true, false })
                 try { File.Delete(Path.Combine(ShortcutDir(o, desktop), "Is It Cooked.lnk")); } catch { }
-            if (testDir == null) try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false); } catch { }
+            if (testDir == null)
+            {
+                try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false); } catch { }
+                try { Registry.CurrentUser.DeleteSubKeyTree(SettingsKey, false); } catch { }
+            }
             try { File.Delete(Path.Combine(Path.GetTempPath(), "IsItCooked", "PawnIO_setup.exe")); } catch { }
+            try { Directory.Delete(Path.Combine(Path.GetTempPath(), "IsItCooked", "update"), true); } catch { }
             if (ours)
             {
                 try { File.Delete(Path.Combine(dir, "IsItCooked.exe")); } catch { }
@@ -470,6 +494,22 @@ namespace IsItCooked.Setup
 
         static bool Flag(string[] args, string name) { return args.Any(x => x.Equals(name, StringComparison.OrdinalIgnoreCase)); }
 
+        /// <summary>In-app update: the app starts this setup and then closes. Wait for it, so its exe can be replaced.</summary>
+        static void WaitForApp(int pid, string dir, Action<string> log)
+        {
+            try { using (var p = Process.GetProcessById(pid)) if (!p.WaitForExit(30000)) log("The app is still open after 30 seconds."); }
+            catch (ArgumentException) { }   // it has already closed
+            catch (Exception ex) { log("Couldn't wait for the app to close: " + ex.Message); }
+            var still = Installer.Running(dir);
+            if (still.Count > 0) { log("Closing the app so it can be updated..."); Installer.Close(still); }
+        }
+
+        static void Relaunch(string exe, Action<string> log)
+        {
+            try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) }); log("Opened " + exe); }
+            catch (Exception ex) { log("Couldn't reopen the app: " + ex.Message); }
+        }
+
         [STAThread]
         static int Main(string[] args)
         {
@@ -491,10 +531,18 @@ namespace IsItCooked.Setup
             dir = dir != null ? Installer.Normalize(dir) : Installer.DefaultDir;
             if (silent)
             {
-                string logFile = Arg(args, "/log:");
-                var o = new Installer.Options { Dir = dir, TestDir = test, Driver = Flag(args, "/driver") };
-                Action<string> log = s => { if (logFile != null) try { File.AppendAllText(logFile, DateTime.Now.ToString("HH:mm:ss ") + s + Environment.NewLine); } catch { } };
-                return Installer.Install(o, log, v => { }) ? 0 : 1;
+                string logFile = Arg(args, "/log:"), last = "";
+                bool update = Flag(args, "/update");
+                var o = new Installer.Options { Dir = dir, TestDir = test, Update = update, Desktop = !update, StartMenu = !update, Driver = !update && Flag(args, "/driver") };
+                Action<string> log = s => { last = s; if (logFile != null) try { File.AppendAllText(logFile, DateTime.Now.ToString("HH:mm:ss ") + s + Environment.NewLine); } catch { } };
+                int pid;
+                if (int.TryParse(Arg(args, "/waitpid:"), out pid)) WaitForApp(pid, dir, log);
+                bool ok = Installer.Install(o, log, v => { });
+                if (update && !ok)
+                    MessageBox.Show("Is It Cooked? couldn't update itself:\n\n" + last + "\n\nYour current version still works. You can also download the new version from GitHub.",
+                        "Is It Cooked? update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (Flag(args, "/relaunch")) Relaunch(Path.Combine(dir, "IsItCooked.exe"), log);
+                return ok ? 0 : 1;
             }
             int startPage;
             int.TryParse(Environment.GetEnvironmentVariable("ISITCOOKED_SETUP_PAGE"), out startPage);

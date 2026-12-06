@@ -39,6 +39,7 @@ Your PC crashed, froze, stutters or runs hot, and you want to know **why**, in p
 - **Stability tests**: CPU (all cores, or one core at a time), RAM and drive write tests, each ending in a clear PASS or FAIL.
 - **Drive health**: life left, data written, temperatures, and whether normal apps can actually write to each drive.
 - **Plain-English findings**: what's wrong, why it matters, and how to fix it.
+- **Stays up to date**: tells you when a new version is out and installs it in one click, after checking the download against the checksum GitHub publishes.
 - **No telemetry, no account, no ads.** Free.
 
 ## Install
@@ -62,7 +63,10 @@ New here? The **[tutorial](docs/TUTORIAL.md)** gets you going in 5 minutes, then
 ## FAQ
 
 **Is it safe?**
-The app reads logs and sensors and never changes Windows settings on its own. It uses the internet for one thing: when you ask for the sensor driver, it downloads PawnIO's official installer and checks the file's digital signature before running it. The code is all here to read.
+The app reads logs and sensors and never changes Windows settings on its own. It goes online for two things only: when it starts, it asks GitHub whether there's a newer version (you can turn that off), and it downloads what you click for: an update, which must match the SHA-256 checksum GitHub published for it, or the sensor driver, whose digital signature is checked before it runs. Nothing about your PC is sent anywhere. The code is all here to read.
+
+**How do I update?**
+When a new version is out, a banner on the Overview page says so. Click **Update now**: the app downloads it, checks it and reopens as the new version. This works for the installed app and the portable exe. **About & support** has a **Check for updates** button and lets you turn the automatic check off. (Version 1.0.0 came out before this feature. If that's yours, download the latest release once by hand.)
 
 **Why does Windows or my antivirus warn about it?**
 New programs that aren't code-signed (signing certificates cost money every year) get the SmartScreen warning. Some antivirus tools also flag unknown installers by mistake. If that happens, please [open an issue](../../issues).

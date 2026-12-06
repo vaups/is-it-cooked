@@ -4,5 +4,5 @@ using System.Reflection;
 [assembly: AssemblyTitle("Is It Cooked?")]
 [assembly: AssemblyProduct("Is It Cooked?")]
 [assembly: AssemblyDescription("Is It Cooked? - PC health & stability checker")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]

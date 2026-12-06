@@ -47,5 +47,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # The in-app updater compares the tag with the version inside the files, so they must match.
+          foreach ($f in 'dist/IsItCooked.exe', 'dist/IsItCooked-Setup.exe') {
+            $fv = (Get-Item $f).VersionInfo
+            $av = [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path $f).Path).Version
+            $fileTag = 'v{0}.{1}.{2}' -f $fv.FileMajorPart, $fv.FileMinorPart, $fv.FileBuildPart
+            $asmTag = 'v{0}.{1}.{2}' -f $av.Major, $av.Minor, $av.Build
+            if ($fileTag -ne $env:GITHUB_REF_NAME -or $asmTag -ne $env:GITHUB_REF_NAME) {
+              throw "$f is $fileTag (assembly $asmTag) but the tag is $env:GITHUB_REF_NAME. Update the version numbers (see CONTRIBUTING.md) and tag again."
+            }
+          }
           $zip = (Get-ChildItem dist/*.zip | Select-Object -First 1).FullName
           gh release create $env:GITHUB_REF_NAME dist/IsItCooked-Setup.exe dist/IsItCooked.exe $zip --title "Is It Cooked? $env:GITHUB_REF_NAME" --generate-notes

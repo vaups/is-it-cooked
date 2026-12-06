@@ -69,6 +69,12 @@ namespace IsItCooked
                 Show(int.TryParse(Environment.GetEnvironmentVariable("ISITCOOKED_PAGE"), out t) && t >= 0 && t < order.Count ? order[t] : "Overview");
                 RefreshAll();
                 StartSensors();
+                if (Updater.AutoCheck)
+                {
+                    var delay = new System.Windows.Forms.Timer { Interval = 4000 };   // let the first scan get going first
+                    delay.Tick += (s2, e2) => { delay.Stop(); delay.Dispose(); CheckForUpdate(false); };
+                    delay.Start();
+                }
             };
             FormClosing += (s, e) => StopEverything();
         }
@@ -110,10 +116,10 @@ namespace IsItCooked
             list.Insert(0, sub); list.Insert(0, title);
             for (int i = list.Count - 1; i >= 0; i--) sidebar.Controls.Add(list[i]);
 
-            var bottom = new Panel { Dock = DockStyle.Bottom, Height = S(118), BackColor = Theme.Side, Padding = new Padding(S(16), S(6), S(12), S(10)) };
+            var bottom = new Panel { Dock = DockStyle.Bottom, Height = S(140), BackColor = Theme.Side, Padding = new Padding(S(16), S(6), S(12), S(10)) };
             statusLabel = new Label { Dock = DockStyle.Fill, ForeColor = Theme.Muted, Font = new Font("Segoe UI", 8.5f), Text = "Ready" };
             var admin = new Label { Dock = DockStyle.Top, Height = S(22), ForeColor = isAdmin ? Theme.Good : Theme.Warn, Text = isAdmin ? "\u25CF Administrator mode" : "\u25CF Limited mode (not admin)" };
-            bottom.Controls.Add(statusLabel); bottom.Controls.Add(admin);
+            bottom.Controls.Add(statusLabel); bottom.Controls.Add(BuildUpdateLink()); bottom.Controls.Add(admin);
             if (!isAdmin)
             {
                 var b = Theme.Button("Restart as admin", false); b.Dock = DockStyle.Bottom;
@@ -248,7 +254,7 @@ namespace IsItCooked
             var bar = Toolbar();
             Btn(bar, "Rescan", true, (s, e) => RefreshAll());
             Btn(bar, "Save full report...", false, (s, e) => SaveReport());
-            Arrange(p, bar, cardFlow, findingsBox);
+            Arrange(p, BuildUpdateBanner(), bar, cardFlow, findingsBox);
         }
 
         void LayoutCards()

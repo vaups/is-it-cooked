@@ -29,6 +29,7 @@ namespace IsItCooked
             AppDomain.CurrentDomain.AssemblyResolve += ResolveEmbedded;
             if (args.Length > 0) { AttachConsole(-1); return Cli(args); }
 #if !CLI
+            Updater.CleanUp();
             System.Windows.Forms.Application.EnableVisualStyles();
             System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
             System.Windows.Forms.Application.Run(new MainForm());
@@ -83,6 +84,18 @@ namespace IsItCooked
                         Console.WriteLine("LHM={0} CpuSensors={1} PawnIO={2}  {3} {4}", hw.LhmOk, hw.CpuSensorsOk, hw.PawnIoInstalled, hw.Status, hw.Missing);
                     }
                     return 0;
+                case "--update-check":     // what GitHub's latest release is, and whether it is newer than this build
+                case "--update-download":  // also download and verify that release's file (never runs it); used to test Updater.cs
+                    var latest = Updater.Latest();
+                    Console.WriteLine("This build:  {0} ({1})", Updater.Current, Updater.IsInstalled ? "installed" : "portable");
+                    Console.WriteLine("Latest:      {0}  {1}", latest.Tag, latest.PageUrl);
+                    Console.WriteLine("File:        {0}  {1:N0} bytes  sha256={2}", latest.AssetName, latest.Size, latest.Sha256 ?? "(none)");
+                    Console.WriteLine("Source:      {0}", latest.AssetUrl ?? "(none: not offered or not trusted)");
+                    Console.WriteLine("Result:      {0}", latest.Version > Updater.Current ? "update available" : "up to date");
+                    if (a[0].ToLowerInvariant() == "--update-check") return 0;
+                    var file = Updater.Download(latest, log, pct => { });
+                    Console.WriteLine(file ?? "FAILED");
+                    return file == null ? 2 : 0;
                 case "--get-pawnio":   // download + signature check only (never runs it); used to test PawnIo.cs
                     var got = PawnIo.Download(a.Length > 1 ? a[1] : null, log);
                     Console.WriteLine(got ?? "FAILED");
@@ -101,7 +114,7 @@ namespace IsItCooked
                     dt.Run();
                     return dt.Errors == 0 ? 0 : 2;
                 default:
-                    Console.WriteLine("IsItCooked CLI: --report | --events [days] | --dump [file] | --drives | --sensors | --cpu <sec> [--cycle <secPerCore>] | --mem <MB> [--passes N] | --disk <X:> [--size MB]");
+                    Console.WriteLine("IsItCooked CLI: --report | --events [days] | --dump [file] | --drives | --sensors | --cpu <sec> [--cycle <secPerCore>] | --mem <MB> [--passes N] | --disk <X:> [--size MB] | --update-check | --update-download");
                     return 1;
             }
         }

@@ -34,13 +34,15 @@ namespace IsItCooked
             LinkButton(buttons, "Tutorial", AppInfo.RepoUrl + "/blob/main/docs/TUTORIAL.md");
             LinkButton(buttons, "Report a problem", AppInfo.RepoUrl + "/issues/new/choose");
             body.Controls.Add(buttons);
+            body.Controls.Add(UpdatesSection());
 
             body.Controls.Add(Section("Support the project",
                 "Is It Cooked? is free and always will be. If it helped you track down a crash or saved you a trip to the repair shop, a coffee on Ko-fi keeps it going. " +
                 "Testing it on your hardware and reporting bugs helps just as much."));
             body.Controls.Add(Section("Your privacy",
-                "No telemetry, no accounts, no ads: nothing about your PC is sent anywhere. The only download the app ever makes is the optional PawnIO sensor driver, " +
-                "and only when you ask for it. Its signature is checked before it runs."));
+                "No telemetry, no accounts, no ads: nothing about your PC is sent anywhere. When it starts, the app asks GitHub for the latest version number " +
+                "(you can turn that off above). It downloads only when you click: an update, checked against the SHA-256 checksum GitHub publishes for it, " +
+                "or the optional PawnIO sensor driver, whose digital signature is checked. Nothing runs unless it passes."));
             body.Controls.Add(Section("License",
                 AppInfo.Name + " is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the " +
                 "Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, " +

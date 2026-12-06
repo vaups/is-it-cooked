@@ -64,6 +64,10 @@ The **Crashes & errors** page shows each event with its date. Click one to see d
 
 **PASS** means no errors were found. **FAIL** means at least one wrong result, and even one error means the PC is not stable at its current settings (usually an overclock, undervolt or memory profile that's too aggressive).
 
+### 5. Keep it up to date
+
+When a new version is out, a banner on the **Overview** page says so. Click **Update now**: the app downloads it, checks it, and reopens as the new version a few seconds later. Clicked **Not now**? The **Update available** line in the sidebar brings the banner back. **About & support** has a **Check for updates** button, and a box to untick if you'd rather the app didn't check by itself.
+
 That's the basics. 🎉
 
 ---
@@ -160,9 +164,11 @@ To uninstall silently: `"%LocalAppData%\Programs\IsItCooked\Uninstall.exe" /unin
 | The app | `%LocalAppData%\Programs\IsItCooked` (installed just for you) |
 | Reports and sensor recordings | your **Documents** folder |
 | The downloaded sensor-driver installer | `%TEMP%\IsItCooked` |
+| Downloaded updates | `%TEMP%\IsItCooked\update` (cleaned up after updating) |
+| The update-check setting | `HKEY_CURRENT_USER\Software\IsItCooked` |
 | Uninstall entry | *Settings > Apps* (per-user, nothing system-wide) |
 
-The app never changes Windows settings, and it has no telemetry.
+The app never changes Windows settings, and it has no telemetry. It only goes online to check for updates (you can turn that off under **About & support**) and to download what you click for: an update or the sensor driver.
 
 ### Command line
 

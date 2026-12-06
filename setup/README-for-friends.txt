@@ -25,6 +25,7 @@ To remove it: Settings > Apps > Installed apps > Is It Cooked?
 Tips
 - Start on the Overview page for the verdict.
 - Save your work before running the stability tests - an unstable PC can crash during them.
+- When a new version is out, the app tells you. Click "Update now" to get it.
 
 Open-source parts it uses
 - Sensor library: LibreHardwareMonitorLib (MPL-2.0)

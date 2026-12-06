@@ -12,7 +12,7 @@ $assets = Join-Path $PSScriptRoot 'assets'
 $out = Join-Path $PSScriptRoot 'dist'
 New-Item -ItemType Directory -Force $out | Out-Null
 $common = @('/nologo', '/codepage:65001', '/optimize+', '/unsafe', '/platform:x64', '/r:System.dll', '/r:System.Core.dll', '/r:System.Management.dll',
-            '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Xml.dll', "/r:$lib\LibreHardwareMonitorLib.dll")
+            '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Xml.dll', '/r:System.Web.Extensions.dll', "/r:$lib\LibreHardwareMonitorLib.dll")
 $icon = "/win32icon:$assets\app.ico"
 $logo = "/resource:$assets\logo-256.png,logo.png"
 $all = Get-ChildItem $src -Filter *.cs | ForEach-Object FullName
