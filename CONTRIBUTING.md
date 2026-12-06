@@ -39,7 +39,7 @@ Any editor works. Visual Studio, VS Code with the C# Dev Kit, and Rider can all 
 | `…Core/Drivers/PawnIo.cs` | Downloads and signature-checks the optional sensor driver |
 | `…Core/Updates/Updater.cs` | Update check and checksum-verified download and install |
 | `…Core/CommandLine.cs` | The command-line mode |
-| `src/IsItCooked.App/` | The window: sidebar, pages, tiles, theme and update banner. `Program.cs` starts it and loads the libraries embedded in the exe. |
+| `src/IsItCooked.App/` | The window (WPF, with the WPF UI library). `Components/` holds the building blocks (cards, tiles, graph, update banner, styles), `Pages/` the pages and tabs built from them, `Services/` what runs in the background (scans, sensors, tests, updates, theme). `Program.cs` starts it and loads the libraries embedded in the exe. |
 | `src/IsItCooked.Cli/` | `IsItCookedCli.exe`, a command-line build for testing |
 | `src/IsItCooked.Setup/` | The installer wizard, and the uninstaller in `Uninstall/` |
 | `tests/IsItCooked.Core.Tests/` | Unit tests (MSTest) |
@@ -66,7 +66,7 @@ Any editor works. Visual Studio, VS Code with the C# Dev Kit, and Rider can all 
 
 Then open the pages you changed. Some handy test switches:
 
-- `ISITCOOKED_PAGE=<n>` (environment variable) opens a page directly: 0 Overview, 1 Crashes, 2 CPU … 8 CPU test, 9 Memory test, 10 Drive test.
+- `ISITCOOKED_PAGE=<page>` (environment variable) opens a page directly: `overview`, `crashes`, `hardware/cpu`, `hardware/gpu`, `hardware/memory`, `hardware/storage`, `hardware/power`, `hardware/fans`, `tests/cpu`, `tests/memory`, `tests/drive`, `settings` or `about`. The numbers from 1.x still work (0 Overview, 1 Crashes, 2-7 the hardware tabs, 8-10 the tests, 11 About).
 - `IsItCooked-Setup.exe /test:<folder> /dir:<folder>\inst` runs the real installer but puts shortcuts in `<folder>`, skips the *Settings > Apps* entry and the driver. Remove it again with `Uninstall.exe /uninstall /silent /test:<folder>`.
 - To try Limited mode on an admin account: `$env:__COMPAT_LAYER='RunAsInvoker'; .\dist\IsItCooked.exe`.
 - `ISITCOOKED_UPDATE_FEED=file:///C:/path/feed.json` makes the update check read a local file shaped like GitHub's [latest-release answer](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) instead of asking GitHub. Each asset needs `name`, `browser_download_url` and `digest` (`sha256:<hex>`). Only `file:` URLs work, for the feed and its downloads. To see the banner, build a copy with a lower version number and point it at a feed for your current build.

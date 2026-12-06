@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The big title and the one-line explanation at the top of every page. -->
+<UserControl x:Class="IsItCooked.Components.PageHeader"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root" Focusable="False">
+  <StackPanel>
+    <TextBlock Text="{Binding Title, ElementName=Root}" FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap"
+               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+    <TextBlock Text="{Binding Subtitle, ElementName=Root}" Margin="0,6,0,0" Style="{StaticResource Muted}" />
+  </StackPanel>
+</UserControl>

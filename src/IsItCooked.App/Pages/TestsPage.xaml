@@ -1,0 +1,22 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The stability tests: CPU, memory and drives, one tab each. Tests keep running when you switch pages. -->
+<Page x:Class="IsItCooked.Pages.TestsPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:c="clr-namespace:IsItCooked.Components"
+      xmlns:p="clr-namespace:IsItCooked.Pages"
+      Title="Stability tests" ScrollViewer.CanContentScroll="False">
+  <Grid Margin="36,20,24,0">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+    <c:PageHeader Title="Stability tests" Margin="0,0,12,0"
+                  Subtitle="Find out whether the CPU, memory and drives hold up under load. Tests keep running while you look at other pages." />
+    <TabControl x:Name="Tabs" Grid.Row="1" Margin="0,16,0,0">
+      <TabItem Header="CPU"><p:CpuTestTab /></TabItem>
+      <TabItem Header="Memory (RAM)"><p:MemoryTestTab /></TabItem>
+      <TabItem Header="Drives"><p:DriveTestTab /></TabItem>
+    </TabControl>
+  </Grid>
+</Page>

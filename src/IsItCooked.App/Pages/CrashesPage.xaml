@@ -1,0 +1,61 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Blue screens, hard resets, driver and hardware errors from Windows' logs, newest first, with details for the selected one. -->
+<Page x:Class="IsItCooked.Pages.CrashesPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:c="clr-namespace:IsItCooked.Components"
+      Title="Crashes &amp; errors" ScrollViewer.CanContentScroll="False">
+  <Grid Margin="{StaticResource PageMargin}">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="3*" MinHeight="120" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="2*" MinHeight="80" />
+    </Grid.RowDefinitions>
+
+    <c:PageHeader Title="Crashes &amp; errors"
+                  Subtitle="Blue screens, hard resets, GPU driver errors and hardware/disk errors from Windows' logs. Click a row for details." />
+
+    <WrapPanel Grid.Row="1" Style="{StaticResource Toolbar}" Margin="0,16,0,8">
+      <TextBlock Text="Show" Style="{StaticResource FieldLabel}" Margin="0,0,8,8" />
+      <ComboBox x:Name="RangeBox" MinWidth="170" Margin="0,0,8,8" DisplayMemberPath="Label" SelectionChanged="RangeBox_SelectionChanged"
+                AutomationProperties.Name="Time range" />
+      <ui:Button x:Name="RescanButton" Content="Rescan" Icon="{ui:SymbolIcon ArrowSync24}" Margin="0,0,8,8" Click="Rescan_Click" />
+      <ui:Button Content="Open a dump file..." Icon="{ui:SymbolIcon FolderOpen24}" Margin="0,0,8,8" Click="OpenDump_Click" />
+      <CheckBox x:Name="AppCrashes" Content="Include app crashes" Margin="8,0,0,8" VerticalAlignment="Center"
+                Checked="AppCrashes_Changed" Unchecked="AppCrashes_Changed" />
+    </WrapPanel>
+
+    <DataGrid x:Name="Table" Grid.Row="2" Style="{StaticResource Table}" SelectionChanged="Table_SelectionChanged"
+              AutomationProperties.Name="Crashes and errors">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="When" Binding="{Binding When}" Width="140" />
+        <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="130">
+          <DataGridTextColumn.ElementStyle>
+            <Style TargetType="TextBlock">
+              <Setter Property="Foreground" Value="{Binding Tone, Converter={StaticResource ToneBrush}}" />
+              <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+          </DataGridTextColumn.ElementStyle>
+        </DataGridTextColumn>
+        <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="190">
+          <DataGridTextColumn.ElementStyle>
+            <Style TargetType="TextBlock"><Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" /><Setter Property="TextTrimming" Value="CharacterEllipsis" /></Style>
+          </DataGridTextColumn.ElementStyle>
+        </DataGridTextColumn>
+        <DataGridTextColumn Header="What happened" Binding="{Binding What}" Width="*">
+          <DataGridTextColumn.ElementStyle>
+            <Style TargetType="TextBlock"><Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" /><Setter Property="TextTrimming" Value="CharacterEllipsis" /></Style>
+          </DataGridTextColumn.ElementStyle>
+        </DataGridTextColumn>
+      </DataGrid.Columns>
+    </DataGrid>
+
+    <GridSplitter Grid.Row="3" Height="10" HorizontalAlignment="Stretch" Background="Transparent" ResizeDirection="Rows"
+                  Focusable="False" ToolTip="Drag to resize" />
+
+    <TextBox x:Name="Details" Grid.Row="4" Style="{StaticResource LogBox}" AutomationProperties.Name="Details" Text="Scanning..." />
+  </Grid>
+</Page>

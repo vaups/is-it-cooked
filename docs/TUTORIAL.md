@@ -47,7 +47,7 @@ Try these in order. Most problems are fixed by the first one or two.
 | If this is red or amber | Try this first |
 |---|---|
 | **Stability** | Undo any overclock or undervolt (CPU, GPU, RAM/XMP/EXPO). Update the chipset and GPU drivers. Then run the Memory test (step 4). |
-| **Graphics** | Do a clean GPU driver reinstall (use DDU in Safe Mode, then install the latest driver). Reseat the GPU power cable at both ends. Check the GPU hot spot on the **GPU** page. |
+| **Graphics** | Do a clean GPU driver reinstall (use DDU in Safe Mode, then install the latest driver). Reseat the GPU power cable at both ends. Check the GPU hot spot on the **Hardware** page, **GPU** tab. |
 | **Hardware errors** | Undo overclocks, update the BIOS, then run the CPU and Memory tests. These errors almost always mean hardware or overclock instability. |
 | **Drives** | Free up space so 10–15% stays free. Back up right away if a drive's health isn't "Healthy". If a drive says "only admins can write here", see [Drive tests](#drive-tests). |
 | **Temperatures** | Clean the dust out, check that all fans spin, and improve case airflow. Old thermal paste can be replaced. |
@@ -59,14 +59,16 @@ The **Crashes & errors** page shows each event with its date. Click one to see d
 
 > **Save your work first.** An unstable PC can crash during a test. That's the point of the test, but you don't want to lose anything.
 
-1. **Memory test**: click **Use all free RAM**, set **30** minutes, then **Start**.
-2. **CPU test**: choose **All cores**, set **10** minutes, then **Start**.
+Open **Stability tests**.
+
+1. **Memory** tab: click **Use all free RAM**, set **30** minutes, then **Start**.
+2. **CPU** tab: choose **All cores**, set **10** minutes, then **Start**.
 
 **PASS** means no errors were found. **FAIL** means at least one wrong result, and even one error means the PC is not stable at its current settings (usually an overclock, undervolt or memory profile that's too aggressive).
 
 ### 5. Keep it up to date
 
-When a new version is out, a banner on the **Overview** page says so. Click **Update now**: the app downloads it, checks it, and reopens as the new version a few seconds later. Clicked **Not now**? The **Update available** line in the sidebar brings the banner back. **About & support** has a **Check for updates** button, and a box to untick if you'd rather the app didn't check by itself.
+When a new version is out, a banner on the **Overview** page says so. Click **Update now**: the app downloads it, checks it, and reopens as the new version a few seconds later. Clicked **Not now**? The **Update available** line in the sidebar brings the banner back. **Settings** has a **Check for updates** button, and a switch to turn off if you'd rather the app didn't check by itself.
 
 That's the basics. 🎉
 
@@ -74,9 +76,9 @@ That's the basics. 🎉
 
 ## Part 2: Going deeper
 
-### The hardware pages
+### The Hardware page
 
-**CPU, GPU, Memory, Storage, Power and Fans** each have big tiles for the key numbers and a full sensor list. Every reading shows:
+Its tabs, **CPU, GPU, Memory, Storage, Power and Fans**, each have big tiles for the key numbers, a live graph of the last two minutes and a full sensor list. Click a sensor in the list to graph it. Every reading shows:
 
 - **Current**: right now
 - **Min / Max**: the lowest and highest since the app started (or since you clicked **Reset min/max**)
@@ -97,7 +99,7 @@ Rough guide for temperatures under heavy load (check your model's specs; some ru
 
 Two things unlock CPU temperature, per-core power, motherboard voltages and most fans:
 
-1. **The PawnIO sensor driver.** Tick it in the installer, or click **Get full CPU/fan/voltage sensors** on the CPU page. The app downloads it from PawnIO's official page, checks its signature, then Windows asks for permission.
+1. **The PawnIO sensor driver.** Tick it in the installer, or click **Get full CPU/fan/voltage sensors** on the **Hardware** page. The app downloads it from PawnIO's official page, checks its signature, then Windows asks for permission.
 2. **Administrator rights.** If the sidebar says *Limited mode*, click **Restart as admin**.
 
 Already use HWiNFO64? Turn on **Settings → Shared Memory Support** in HWiNFO and leave it running: Is It Cooked? picks up its readings automatically.
@@ -119,7 +121,7 @@ Tip: if the same driver shows up in every crash, that driver (or its hardware) i
 
 ### Catch a crash in the act
 
-Random crash while gaming? Click **Record to CSV** on any hardware page before you play. The app saves every reading once a second to your **Documents** folder. After a crash, open the newest `IsItCooked-sensors-*.csv` in Excel and look at the last rows: they show temperatures, clocks and power right before it happened.
+Random crash while gaming? Click **Record to CSV** on the **Hardware** page before you play. The app saves every reading once a second to your **Documents** folder. After a crash, open the newest `IsItCooked-sensors-*.csv` in Excel and look at the last rows: they show temperatures, clocks and power right before it happened.
 
 ### Stability testing like a pro
 
@@ -131,7 +133,7 @@ Random crash while gaming? Click **Record to CSV** on any hardware page before y
 
 ### Drive tests
 
-The **Drive test** page writes test data, reads it back and checks every byte. It skips Windows' cache, so it measures the drive itself.
+The **Drives** tab of **Stability tests** writes test data, reads it back and checks every byte. It skips Windows' cache, so it measures the drive itself.
 
 - **Speed drops partway through a big test?** That's the SLC cache running out: fast SSD cache memory used for writes. A fuller drive has a smaller cache.
 - **"Normal apps can write?" says NO**: programs that aren't running as admin can't save files at that drive's root, so games and launchers fail with "Access denied". To fix it, run this in an **administrator** PowerShell, replacing `D:` with your drive:
@@ -168,7 +170,7 @@ To uninstall silently: `"%LocalAppData%\Programs\IsItCooked\Uninstall.exe" /unin
 | The update-check setting | `HKEY_CURRENT_USER\Software\IsItCooked` |
 | Uninstall entry | *Settings > Apps* (per-user, nothing system-wide) |
 
-The app never changes Windows settings, and it has no telemetry. It only goes online to check for updates (you can turn that off under **About & support**) and to download what you click for: an update or the sensor driver.
+The app never changes Windows settings, and it has no telemetry. It only goes online to check for updates (you can turn that off under **Settings**) and to download what you click for: an update or the sensor driver.
 
 ### Command line
 

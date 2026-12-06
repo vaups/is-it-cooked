@@ -1,0 +1,16 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Live sensors, one tab per part of the PC. -->
+<Page x:Class="IsItCooked.Pages.HardwarePage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:c="clr-namespace:IsItCooked.Components"
+      Title="Hardware" ScrollViewer.CanContentScroll="False">
+  <Grid Margin="36,20,24,0">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+    <c:PageHeader Title="Hardware" Subtitle="Live readings, once a second. Values are current, and the lowest/highest seen since the app started." Margin="0,0,12,0" />
+    <TabControl x:Name="Tabs" Grid.Row="1" Margin="0,16,0,0" SelectionChanged="Tabs_SelectionChanged" />
+  </Grid>
+</Page>

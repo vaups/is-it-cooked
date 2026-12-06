@@ -66,7 +66,7 @@ New here? The **[tutorial](docs/TUTORIAL.md)** gets you going in 5 minutes, then
 The app reads logs and sensors and never changes Windows settings on its own. It goes online for two things only: when it starts, it asks GitHub whether there's a newer version (you can turn that off), and it downloads what you click for: an update, which must match the SHA-256 checksum GitHub published for it, or the sensor driver, whose digital signature is checked before it runs. Nothing about your PC is sent anywhere. The code is all here to read.
 
 **How do I update?**
-When a new version is out, a banner on the Overview page says so. Click **Update now**: the app downloads it, checks it and reopens as the new version. This works for the installed app and the portable exe. **About & support** has a **Check for updates** button and lets you turn the automatic check off. (Version 1.0.0 came out before this feature. If that's yours, download the latest release once by hand.)
+When a new version is out, a banner on the Overview page says so. Click **Update now**: the app downloads it, checks it and reopens as the new version. This works for the installed app and the portable exe. **Settings** has a **Check for updates** button and lets you turn the automatic check off. (Version 1.0.0 came out before this feature. If that's yours, download the latest release once by hand.)
 
 **Why does Windows or my antivirus warn about it?**
 New programs that aren't code-signed (signing certificates cost money every year) get the SmartScreen warning. Some antivirus tools also flag unknown installers by mistake. If that happens, please [open an issue](../../issues).

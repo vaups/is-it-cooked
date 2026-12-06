@@ -22,8 +22,7 @@
   <ItemGroup>
     <Compile Remove="Uninstall\**" />
     <None Remove="Uninstall\**;setup.manifest" />
-    <!-- Shared with the app: the window colours, and the signature-checked PawnIO download (compiled in, so Setup stays one small file). -->
-    <Compile Include="..\IsItCooked.App\MainForm.Theme.cs" Link="Shared\MainForm.Theme.cs" />
+    <!-- Shared with the app: the signature-checked PawnIO download (compiled in, so Setup stays one small file). -->
     <Compile Include="..\IsItCooked.Core\Drivers\PawnIo.cs" Link="Shared\PawnIo.cs" />
     <Reference Include="Microsoft.CSharp" />
     <EmbeddedResource Include="..\..\assets\logo-256.png" LogicalName="logo.png" Link="Assets\logo.png" />

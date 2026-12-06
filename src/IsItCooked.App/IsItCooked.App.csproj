@@ -1,15 +1,16 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- The app window. Builds IsItCooked.exe: one file with the engine and the sensor libraries inside. -->
+<!-- The app window (WPF). Builds IsItCooked.exe: one file with the engine, the window library and the sensor libraries inside. -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
     <!-- The name must stay IsItCooked: the updater, the release files and Setup (which looks for the "IsItCooked" process) rely on it. -->
     <AssemblyName>IsItCooked</AssemblyName>
     <RootNamespace>IsItCooked</RootNamespace>
     <AssemblyTitle>Is It Cooked?</AssemblyTitle>
     <Description>Is It Cooked? - PC health &amp; stability checker</Description>
+    <!-- Program.Main, not the one WPF generates: the embedded libraries must be loadable before App exists. -->
     <StartupObject>IsItCooked.Program</StartupObject>
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -19,14 +20,19 @@
     <!-- A single exe has no .exe.config, so no binding redirects: Program.Resolve hands out one copy of each library instead. -->
     <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
     <GenerateBindingRedirectsOutputType>false</GenerateBindingRedirectsOutputType>
-    <!-- 1.x was built without a target-framework stamp, so .NET ran the window in its older compatibility mode (older text box,
-         different line wrapping). Keep that until the window is replaced, so this restructure changes nothing you can see. -->
-    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="..\..\assets\logo-256.png" LogicalName="logo.png" Link="Assets\logo.png" />
+    <Resource Include="..\..\assets\logo-256.png" Link="Assets\logo-256.png" />
+    <Resource Include="..\..\assets\logo-64.png" Link="Assets\logo-64.png" />
     <None Remove="app.manifest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Window controls and the light/dark theme (MIT). -->
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <!-- ObservableObject and RelayCommand for the shared state the pages bind to (MIT). -->
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
 
   <ItemGroup>

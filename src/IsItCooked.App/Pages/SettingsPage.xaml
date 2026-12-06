@@ -1,0 +1,54 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Theme, updates and the default time range. Stored under HKCU\Software\IsItCooked; nothing here changes Windows. -->
+<Page x:Class="IsItCooked.Pages.SettingsPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:c="clr-namespace:IsItCooked.Components"
+      Title="Settings" ScrollViewer.CanContentScroll="False">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+    <StackPanel Margin="{StaticResource PageMargin}" MaxWidth="820" HorizontalAlignment="Left">
+      <c:PageHeader Title="Settings" Subtitle="Saved for your Windows account. None of these change Windows itself." />
+
+      <TextBlock Text="Appearance" Style="{StaticResource SectionTitle}" />
+      <Border Style="{StaticResource Panel}">
+        <StackPanel>
+          <TextBlock Text="Theme" Style="{StaticResource Body}" FontWeight="SemiBold" />
+          <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <RadioButton x:Name="ThemeSystem" GroupName="Theme" Content="Same as Windows" Margin="0,0,24,0" Checked="Theme_Checked" />
+            <RadioButton x:Name="ThemeLight" GroupName="Theme" Content="Light" Margin="0,0,24,0" Checked="Theme_Checked" />
+            <RadioButton x:Name="ThemeDark" GroupName="Theme" Content="Dark" Checked="Theme_Checked" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <TextBlock Text="Updates" Style="{StaticResource SectionTitle}" />
+      <Border Style="{StaticResource Panel}" DataContext="{Binding Updates}">
+        <StackPanel>
+          <TextBlock Text="{Binding StatusText}" FontSize="14" TextWrapping="Wrap"
+                     Foreground="{Binding StatusTone, Converter={StaticResource ToneBrush}}" AutomationProperties.LiveSetting="Polite" />
+          <WrapPanel Margin="0,12,0,0">
+            <ui:Button Appearance="Primary" Content="{Binding InstallText}" Command="{Binding InstallCommand}" Margin="0,0,8,8"
+                       Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibility}}" />
+            <ui:Button Content="Check for updates" Icon="{ui:SymbolIcon ArrowSync24}" Command="{Binding CheckCommand}" Margin="0,0,8,8" />
+          </WrapPanel>
+          <ui:ToggleSwitch x:Name="AutoCheck" Content="Check for updates when the app starts" Margin="0,8,0,0"
+                           Checked="AutoCheck_Changed" Unchecked="AutoCheck_Changed" />
+          <TextBlock Style="{StaticResource Muted}" FontSize="13" Margin="0,8,0,0"
+                     Text="The check asks GitHub for the latest version number. Nothing about your PC is sent. Updates are downloaded only when you click Update now, and checked before they run." />
+        </StackPanel>
+      </Border>
+
+      <TextBlock Text="Crashes &amp; errors" Style="{StaticResource SectionTitle}" />
+      <Border Style="{StaticResource Panel}">
+        <StackPanel>
+          <TextBlock Text="Time range to show when the app starts" Style="{StaticResource Body}" FontWeight="SemiBold" />
+          <ComboBox x:Name="RangeBox" Width="220" HorizontalAlignment="Left" Margin="0,8,0,0" DisplayMemberPath="Label"
+                    SelectionChanged="RangeBox_SelectionChanged" AutomationProperties.Name="Time range to show when the app starts" />
+          <TextBlock Style="{StaticResource Muted}" FontSize="13" Margin="0,8,0,0"
+                     Text="You can still pick another range on the Crashes &amp; errors page at any time." />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</Page>

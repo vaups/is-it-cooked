@@ -1,0 +1,249 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace IsItCooked
+{
+    /// <summary>One big number on a Hardware tab: label, value, a small line underneath and a tone.</summary>
+    public class TileState
+    {
+        public string Label { get; set; }
+        public string Value { get; set; } = "-";
+        public string Sub { get; set; } = "";
+        public Tone Tone { get; set; } = Tone.Muted;
+    }
+
+    /// <summary>One row of the per-core table on the CPU tab.</summary>
+    public class CoreRow
+    {
+        public string Core { get; set; }
+        public string Load { get; set; } = "-";
+        public string EffectiveClock { get; set; } = "-";
+        public string Clock { get; set; } = "-";
+        public string Power { get; set; } = "-";
+        public string Voltage { get; set; } = "-";
+        public string Temperature { get; set; } = "-";
+        public Tone TemperatureTone { get; set; } = Tone.Normal;
+    }
+
+    /// <summary>
+    /// Everything the Hardware tabs and the Overview's Temperatures card show, worked out from one set of sensor readings.
+    /// Built on the sensor thread, so the window only has to copy values into its controls.
+    /// </summary>
+    public class HardwareSnapshot
+    {
+        public const string Cpu = "CPU", Gpu = "GPU", Memory = "Memory", Storage = "Storage", Power = "Power", Fans = "Fans";
+        public static readonly string[] Categories = { Cpu, Gpu, Memory, Storage, Power, Fans };
+
+        public static readonly IReadOnlyDictionary<string, string[]> TileLabels = new Dictionary<string, string[]>
+        {
+            { Cpu, new[] { "Temperature", "Package power", "Load", "Average clock" } },
+            { Gpu, new[] { "Temperature", "Hot spot", "Power", "Load", "VRAM used" } },
+            { Memory, new[] { "RAM used", "RAM free", "RAM load", "Committed (RAM + page file)" } },
+            { Storage, new[] { "Hottest drive", "Lowest life left", "Total written" } },
+            { Power, new[] { "CPU package", "Graphics card", "CPU + GPU", "+12V rail" } },
+            { Fans, new[] { "Fans spinning", "Fastest fan", "GPU fan" } }
+        };
+
+        static readonly string[] TypeOrder = { "Temperature", "Power", "Voltage", "Current", "Clock", "Load", "Fan", "Control", "Flow", "Data", "Level", "Throughput", "Factor", "Info" };
+
+        public List<Reading> Readings { get; private set; }
+        /// <summary>The graphics card shown first: a dedicated card when there is one, not the CPU's built-in graphics.</summary>
+        public string MainGpu { get; private set; }
+        public Dictionary<string, List<TileState>> Tiles { get; } = new Dictionary<string, List<TileState>>();
+        /// <summary>The reading each tab graphs until the user picks another one.</summary>
+        public Dictionary<string, Reading> DefaultGraph { get; } = new Dictionary<string, Reading>();
+        public CardState Temperatures { get; private set; }
+        public List<CoreRow> Cores { get; private set; } = new List<CoreRow>();
+
+        public static HardwareSnapshot From(List<Reading> list, IList<int[]> physicalCores)
+        {
+            var s = new HardwareSnapshot { Readings = list ?? new List<Reading>() };
+            s.Build(physicalCores ?? new List<int[]>());
+            return s;
+        }
+
+        /// <summary>The first reading in a category whose name contains one of the names (tried in order) and has a real value.</summary>
+        public static Reading Pick(IEnumerable<Reading> list, string category, string type, params string[] names)
+        {
+            foreach (var n in names)
+            {
+                var r = list.FirstOrDefault(x => x.Category == category && (type == null || x.Type == type) && x.Name.IndexOf(n, StringComparison.OrdinalIgnoreCase) >= 0
+                    && x.Value.HasValue && (x.Value.Value > 0 || x.Type == "Load" || x.Type == "Control" || x.Type == "Fan"));
+                if (r != null) return r;
+            }
+            return null;
+        }
+
+        /// <summary>Green below <paramref name="warn"/>, amber from it, red from <paramref name="bad"/>.</summary>
+        public static Tone Threshold(Reading r, double warn, double bad)
+        {
+            if (r == null || !r.Value.HasValue) return Tone.Muted;
+            return r.Value.Value >= bad ? Tone.Bad : r.Value.Value >= warn ? Tone.Warn : Tone.Good;
+        }
+
+        /// <summary>Colour of a value in the sensor table: only temperatures get one.</summary>
+        public static Tone ValueTone(Reading r)
+        {
+            if (r.Type != "Temperature" || !r.Value.HasValue || r.Name.Contains("Warning") || r.Name.Contains("Critical")) return Tone.Normal;
+            return r.Value >= 90 ? Tone.Bad : r.Value >= 80 ? Tone.Warn : Tone.Normal;
+        }
+
+        static TileState Tile(string label, Reading r, Tone tone)
+        {
+            if (r == null) return new TileState { Label = label, Value = "n/a", Sub = "not reported on this PC", Tone = Tone.Muted };
+            return new TileState { Label = label, Value = r.Fmt(r.Value), Sub = "min " + r.Fmt(r.Min) + "   max " + r.Fmt(r.Max), Tone = tone };
+        }
+
+        static TileState Text(string label, string value, string sub, Tone tone)
+        {
+            return new TileState { Label = label, Value = value, Sub = sub, Tone = tone };
+        }
+
+        void Build(IList<int[]> physicalCores)
+        {
+            var list = Readings;
+            var gpuDevices = list.Where(r => r.Category == Gpu).Select(r => r.Device).Distinct().ToList();
+            MainGpu = gpuDevices.FirstOrDefault(d => d != null && (d.Contains("NVIDIA") || d.Contains("RTX") || d.Contains("Radeon RX") || d.Contains("Arc"))) ?? gpuDevices.FirstOrDefault();
+            var gpu = list.Where(r => r.Category != Gpu || r.Device == MainGpu).ToList();
+
+            var cpuT = Pick(list, Cpu, "Temperature", "Tctl", "Tdie", "Package", "CPU (Tctl", "Core");
+            var cpuP = Pick(list, Cpu, "Power", "Package", "CPU Package");
+            var cpuLoad = Pick(list, Cpu, "Load", "CPU Total", "Total load");
+            var gpuT = Pick(gpu, Gpu, "Temperature", "GPU Core", "Temperature");
+            var gpuP = Pick(gpu, Gpu, "Power", "GPU Package", "Power", "GPU power");
+            var hot = Pick(gpu, Gpu, "Temperature", "Hot Spot");
+
+            Tiles[Cpu] = new List<TileState>
+            {
+                Tile("Temperature", cpuT, Threshold(cpuT, 80, 90)),
+                Tile("Package power", cpuP, Tone.Normal),
+                Tile("Load", cpuLoad, Tone.Normal),
+                Tile("Average clock", Pick(list, Cpu, "Clock", "Average Effective", "Average effective clock", "Cores (Average)"), Tone.Normal)
+            };
+            DefaultGraph[Cpu] = cpuT ?? cpuLoad;
+
+            Tiles[Gpu] = new List<TileState>
+            {
+                Tile("Temperature", gpuT, Threshold(gpuT, 80, 88)),
+                Tile("Hot spot", hot, Threshold(hot, 95, 105)),
+                Tile("Power", gpuP, Tone.Normal),
+                Tile("Load", Pick(gpu, Gpu, "Load", "GPU Core", "GPU load"), Tone.Normal),
+                Tile("VRAM used", Pick(gpu, Gpu, null, "GPU Memory Used", "VRAM used"), Tone.Normal)
+            };
+            DefaultGraph[Gpu] = gpuT ?? Pick(gpu, Gpu, "Load", "GPU Core", "GPU load");
+
+            var ramLoad = list.FirstOrDefault(r => r.Category == Memory && r.Device == "Total Memory" && r.Type == "Load");
+            Tiles[Memory] = new List<TileState>
+            {
+                Tile("RAM used", Pick(list, Memory, "Data", "Memory Used"), Tone.Normal),
+                Tile("RAM free", Pick(list, Memory, "Data", "Memory Available"), Tone.Normal),
+                Tile("RAM load", ramLoad, ramLoad != null && ramLoad.Value > 90 ? Tone.Warn : Tone.Normal),
+                Tile("Committed (RAM + page file)", list.FirstOrDefault(r => r.Category == Memory && r.Device == "Virtual Memory" && r.Name == "Memory Used"), Tone.Normal)
+            };
+            DefaultGraph[Memory] = ramLoad;
+
+            var driveTemps = list.Where(r => r.Category == Storage && r.Type == "Temperature" && r.Name == "Temperature" && r.Value > 0).OrderByDescending(r => r.Value).ToList();
+            var hottest = driveTemps.FirstOrDefault();
+            var life = list.Where(r => r.Category == Storage && r.Name == "Life" && r.Value.HasValue).OrderBy(r => r.Value).FirstOrDefault();
+            var written = list.Where(r => r.Category == Storage && r.Name == "Data Written" && r.Value.HasValue).ToList();
+            var writtenSum = new Reading { Unit = "bytes", Value = written.Sum(r => r.Value.Value) };
+            Tiles[Storage] = new List<TileState>
+            {
+                hottest != null ? Text("Hottest drive", hottest.Fmt(hottest.Value), hottest.Device, Threshold(hottest, 60, 70)) : Tile("Hottest drive", null, Tone.Muted),
+                life != null ? Text("Lowest life left", life.Fmt(life.Value), life.Device, life.Value < 20 ? Tone.Bad : life.Value < 50 ? Tone.Warn : Tone.Good) : Tile("Lowest life left", null, Tone.Muted),
+                written.Count > 0 ? Text("Total written", writtenSum.Fmt(writtenSum.Value), "all SSDs, lifetime", Tone.Normal) : Tile("Total written", null, Tone.Muted)
+            };
+            DefaultGraph[Storage] = hottest;
+
+            var v12 = list.FirstOrDefault(r => r.Category == Power && r.Type == "Voltage" && (r.Name.Contains("12V") || r.Name.Contains("+12")) && r.Value > 0);
+            Tiles[Power] = new List<TileState>
+            {
+                Tile("CPU package", cpuP, Tone.Normal),
+                Tile("Graphics card", gpuP, Tone.Normal),
+                cpuP != null || gpuP != null
+                    ? Text("CPU + GPU", ((cpuP != null ? cpuP.Value.Value : 0) + (gpuP != null ? gpuP.Value.Value : 0)).ToString("0") + " W",
+                        cpuP == null ? "GPU only (CPU needs the sensor driver)" : "the biggest power users", Tone.Normal)
+                    : Tile("CPU + GPU", null, Tone.Muted),
+                Tile("+12V rail", v12, v12 == null ? Tone.Muted : v12.Value < 11.4 || v12.Value > 12.6 ? Tone.Bad : Tone.Good)
+            };
+            DefaultGraph[Power] = cpuP ?? gpuP;
+
+            var fans = list.Where(r => r.Category == Fans && r.Type == "Fan").ToList();
+            var fastest = fans.OrderByDescending(f => f.Value ?? 0).FirstOrDefault();
+            var gpuFan = list.FirstOrDefault(r => r.Category == Fans && r.Type == "Control" && r.Device == MainGpu);
+            Tiles[Fans] = new List<TileState>
+            {
+                Text("Fans spinning", fans.Count(f => f.Value > 0) + " of " + fans.Count, fans.Count == 0 ? "no fan sensors reported" : "0 RPM = fan-stop at idle", Tone.Normal),
+                fastest != null ? Text("Fastest fan", fastest.Fmt(fastest.Value), fastest.Name, Tone.Normal) : Tile("Fastest fan", null, Tone.Muted),
+                Tile("GPU fan", gpuFan, Tone.Normal)
+            };
+            DefaultGraph[Fans] = fastest ?? gpuFan;
+
+            // The live Temperatures card on the Overview.
+            int level = 0; var parts = new List<string>();
+            if (cpuT != null) { parts.Add("CPU " + cpuT.Fmt(cpuT.Value)); level = cpuT.Value >= 90 ? 3 : cpuT.Value >= 80 ? Math.Max(level, 2) : level; }
+            if (gpuT != null) { parts.Add("GPU " + gpuT.Fmt(gpuT.Value)); level = gpuT.Value >= 88 ? 3 : gpuT.Value >= 80 ? Math.Max(level, 2) : level; }
+            if (hot != null) parts.Add("hot spot " + hot.Fmt(hot.Value));
+            if (hottest != null) { parts.Add("drive " + hottest.Fmt(hottest.Value)); level = hottest.Value >= 70 ? 3 : hottest.Value >= 60 ? Math.Max(level, 2) : level; }
+            string detail = parts.Count > 0 ? string.Join(", ", parts) + "." : "No temperatures reported yet.";
+            if (cpuT == null) detail += " CPU temperature needs the sensor driver (Hardware > CPU).";
+            Temperatures = new CardState(HealthSummary.Temperatures, level, detail);
+
+            Cores = BuildCores(physicalCores);
+        }
+
+        List<CoreRow> BuildCores(IList<int[]> cores)
+        {
+            var cpu = Readings.Where(r => r.Category == Cpu).ToList();
+            Func<string, int, Reading> lhm = (type, n) => cpu.FirstOrDefault(r => r.Type == type && Regex.IsMatch(r.Name, @"(^|\s)Core #" + n + @"(\s|$|\()") && !r.Name.Contains("Effective") && r.Value > 0);
+            Func<Reading, string> fmt = r => r != null ? r.Fmt(r.Value) : "-";
+            var rows = new List<CoreRow>();
+            for (int i = 0; i < cores.Count; i++)
+            {
+                int n = i + 1, core = i;
+                var loads = cores[i].Select(lp => cpu.FirstOrDefault(r => r.Type == "Load" && (r.Name == "CPU Core #" + (lp + 1) || r.Name == "CPU " + lp + " (core " + core + ")")))
+                    .Where(r => r != null).Select(r => r.Fmt(r.Value)).ToArray();
+                // Effective clock from the sensor library, else the busiest thread's clock from Windows' counters.
+                var eff = cpu.FirstOrDefault(r => r.Type == "Clock" && r.Name == "Core #" + n + " (Effective)" && r.Value > 0)
+                    ?? cores[i].Select(lp => cpu.FirstOrDefault(r => r.Type == "Clock" && r.Name.StartsWith("CPU " + lp + " (core"))).Where(r => r != null).OrderByDescending(r => r.Value).FirstOrDefault();
+                var vid = cpu.FirstOrDefault(r => r.Type == "Voltage" && r.Name == "Core #" + n + " VID");
+                var t = lhm("Temperature", n) ?? cpu.FirstOrDefault(r => r.Type == "Temperature" && Regex.IsMatch(r.Name, @"^Core\s?" + core + @"\b") && r.Value > 0);
+                rows.Add(new CoreRow
+                {
+                    Core = "Core " + i,
+                    Load = loads.Length > 0 ? string.Join(" / ", loads) : "-",
+                    EffectiveClock = fmt(eff),
+                    Clock = fmt(lhm("Clock", n)),
+                    Power = fmt(lhm("Power", n)),
+                    Voltage = fmt(vid),
+                    Temperature = fmt(t),
+                    TemperatureTone = t != null && t.Value >= 90 ? Tone.Bad : t != null && t.Value >= 80 ? Tone.Warn : Tone.Normal
+                });
+            }
+            return rows;
+        }
+
+        /// <summary>
+        /// The rows of a tab's sensor table: grouped by device in the order the devices first appear, then by kind of sensor
+        /// (temperatures first), then by name with numbers in numeric order. GPU puts the main card first; Power adds the
+        /// CPU and GPU power readings. Each sensor appears once.
+        /// </summary>
+        public List<Reading> RowsFor(string category)
+        {
+            var rows = Readings.Where(r => r.Category == category && (category != Gpu || r.Device == MainGpu)).ToList();
+            if (category == Gpu) rows.AddRange(Readings.Where(r => r.Category == Gpu && r.Device != MainGpu));
+            if (category == Power) rows.AddRange(Readings.Where(r => (r.Category == Cpu || r.Category == Gpu) && r.Type == "Power"));
+            var deviceOrder = new Dictionary<string, int>();
+            foreach (var r in rows) if (!deviceOrder.ContainsKey(r.Device ?? "")) deviceOrder[r.Device ?? ""] = deviceOrder.Count;
+            var seen = new HashSet<string>();
+            return rows.Where(r => seen.Add(r.Key))
+                .OrderBy(r => deviceOrder[r.Device ?? ""])
+                .ThenBy(r => { int i = Array.IndexOf(TypeOrder, r.Type); return i < 0 ? 99 : i; })
+                .ThenBy(r => Regex.Replace(r.Name ?? "", @"\d+", m => m.Value.PadLeft(6, '0')))
+                .ToList();
+        }
+    }
+}

@@ -21,7 +21,7 @@
 
   <ItemGroup>
     <Compile Include="..\Setup.cs" Link="Setup.cs" />
-    <Compile Include="..\..\IsItCooked.App\MainForm.Theme.cs" Link="Shared\MainForm.Theme.cs" />
+    <Compile Include="..\Theme.cs" Link="Theme.cs" />
     <Compile Include="..\..\IsItCooked.Core\Drivers\PawnIo.cs" Link="Shared\PawnIo.cs" />
     <Reference Include="Microsoft.CSharp" />
   </ItemGroup>

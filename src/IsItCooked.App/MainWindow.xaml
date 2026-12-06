@@ -1,0 +1,69 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The window: title bar, the sidebar (navigation, admin mode, update notice, status line) and the page area. -->
+<ui:FluentWindow x:Class="IsItCooked.MainWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:pages="clr-namespace:IsItCooked.Pages"
+                 xmlns:c="clr-namespace:IsItCooked.Components"
+                 Title="Is It Cooked? - PC health &amp; stability checker"
+                 Width="1280" Height="860" MinWidth="1000" MinHeight="640"
+                 WindowStartupLocation="CenterScreen"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="Mica"
+                 WindowCornerPreference="Round">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <ui:TitleBar x:Name="TitleBar" Grid.Row="0" Title="Is It Cooked? - PC health &amp; stability checker" CloseWindowByDoubleClickOnIcon="True">
+      <ui:TitleBar.Icon>
+        <ui:ImageIcon Source="pack://application:,,,/Assets/logo-64.png" />
+      </ui:TitleBar.Icon>
+    </ui:TitleBar>
+
+    <ui:NavigationView x:Name="Nav" Grid.Row="1"
+                       PaneDisplayMode="Left" IsPaneToggleVisible="False" IsBackButtonVisible="Collapsed"
+                       OpenPaneLength="248" FrameMargin="0">
+      <ui:NavigationView.PaneHeader>
+        <StackPanel Orientation="Horizontal" Margin="14,4,0,14">
+          <Image Source="pack://application:,,,/Assets/logo-256.png" Width="44" Height="44" RenderOptions.BitmapScalingMode="HighQuality"
+                 AutomationProperties.Name="Is It Cooked? logo" />
+          <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+            <TextBlock Text="Is It Cooked?" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+            <TextBlock Text="Find out before it is." FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+          </StackPanel>
+        </StackPanel>
+      </ui:NavigationView.PaneHeader>
+
+      <ui:NavigationView.MenuItems>
+        <ui:NavigationViewItem x:Name="OverviewItem" Content="Overview" Icon="{ui:SymbolIcon Home24}" TargetPageType="{x:Type pages:OverviewPage}" />
+        <ui:NavigationViewItem Content="Crashes &amp; errors" Icon="{ui:SymbolIcon ErrorCircle24}" TargetPageType="{x:Type pages:CrashesPage}" />
+        <ui:NavigationViewItem Content="Hardware" Icon="{ui:SymbolIcon DeveloperBoard24}" TargetPageType="{x:Type pages:HardwarePage}" />
+        <ui:NavigationViewItem Content="Stability tests" Icon="{ui:SymbolIcon Beaker24}" TargetPageType="{x:Type pages:TestsPage}" />
+      </ui:NavigationView.MenuItems>
+
+      <ui:NavigationView.FooterMenuItems>
+        <ui:NavigationViewItem Content="Settings" Icon="{ui:SymbolIcon Settings24}" TargetPageType="{x:Type pages:SettingsPage}" />
+        <ui:NavigationViewItem Content="About &amp; support" Icon="{ui:SymbolIcon Heart24}" TargetPageType="{x:Type pages:AboutPage}" />
+      </ui:NavigationView.FooterMenuItems>
+
+      <ui:NavigationView.PaneFooter>
+        <StackPanel Margin="16,10,12,12">
+          <TextBlock x:Name="AdminText" FontSize="13" />
+          <ui:Button x:Name="UpdateLink" Appearance="Transparent" Padding="0,2" Margin="0,4,0,0" BorderThickness="0"
+                     Content="{Binding Updates.LinkText}" Foreground="{x:Static c:Brand.Accent}"
+                     Visibility="{Binding Updates.IsAvailable, Converter={StaticResource BoolToVisibility}}"
+                     Click="UpdateLink_Click" Cursor="Hand" />
+          <TextBlock x:Name="StatusText" Text="{Binding Status}" Margin="0,6,0,0" FontSize="12" TextWrapping="Wrap" MaxHeight="96" TextTrimming="CharacterEllipsis"
+                     Foreground="{DynamicResource TextFillColorSecondaryBrush}" ToolTip="{Binding Status}"
+                     AutomationProperties.LiveSetting="Polite" />
+          <ui:Button x:Name="RestartAsAdmin" Content="Restart as admin" Icon="{ui:SymbolIcon Shield24}" Margin="0,10,0,0"
+                     HorizontalAlignment="Stretch" Click="RestartAsAdmin_Click" />
+        </StackPanel>
+      </ui:NavigationView.PaneFooter>
+    </ui:NavigationView>
+  </Grid>
+</ui:FluentWindow>

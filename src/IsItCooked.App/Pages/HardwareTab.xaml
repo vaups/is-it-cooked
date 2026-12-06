@@ -1,0 +1,82 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- One tab of the Hardware page: big numbers, a live graph, (CPU) a row per core, and every sensor in a table. -->
+<UserControl x:Class="IsItCooked.Pages.HardwareTab"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:c="clr-namespace:IsItCooked.Components">
+  <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+    <StackPanel Margin="0,12,16,24">
+      <TextBlock x:Name="Subtitle" Style="{StaticResource Muted}" />
+
+      <WrapPanel Style="{StaticResource Toolbar}">
+        <ui:Button Content="Reset min/max" Icon="{ui:SymbolIcon ArrowReset24}" Margin="0,0,8,8" Click="Reset_Click" />
+        <ui:Button x:Name="RecordButton" Content="Record to CSV" Icon="{ui:SymbolIcon Record24}" Margin="0,0,8,8" Click="Record_Click" />
+        <ui:Button x:Name="DriverButton" Appearance="Primary" Content="Get full CPU/fan/voltage sensors..." Icon="{ui:SymbolIcon ArrowDownload24}"
+                   Margin="0,0,8,8" Visibility="Collapsed" Click="Driver_Click" />
+      </WrapPanel>
+      <TextBlock x:Name="Missing" Foreground="{x:Static c:Brand.Warn}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,8" Visibility="Collapsed" />
+
+      <WrapPanel x:Name="Tiles" Margin="0,8,0,0" />
+
+      <Border Style="{StaticResource Panel}" Margin="0,4,12,0">
+        <StackPanel>
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Text="Click a sensor in the table to graph it." Style="{StaticResource Muted}" FontSize="12" VerticalAlignment="Bottom" />
+            <TextBlock x:Name="GraphTitle" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="Graph" />
+          </DockPanel>
+          <c:LiveGraph x:Name="Graph" Height="170" Margin="0,10,0,0" />
+        </StackPanel>
+      </Border>
+
+      <StackPanel x:Name="CoresSection" Visibility="Collapsed">
+        <TextBlock Text="Cores" Style="{StaticResource SectionTitle}" />
+        <DataGrid x:Name="CoreTable" Style="{StaticResource Table}" c:Scrolling.PassWheelToPage="True"
+                  AutomationProperties.Name="Cores" VerticalScrollBarVisibility="Disabled">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Core" Binding="{Binding Core}" Width="80" />
+            <DataGridTextColumn Header="Load (threads)" Binding="{Binding Load}" Width="2*" />
+            <DataGridTextColumn Header="Effective clock" Binding="{Binding EffectiveClock}" Width="1.4*" />
+            <DataGridTextColumn Header="Clock" Binding="{Binding Clock}" Width="1.2*" />
+            <DataGridTextColumn Header="Power" Binding="{Binding Power}" Width="*" />
+            <DataGridTextColumn Header="Voltage (VID)" Binding="{Binding Voltage}" Width="1.2*" />
+            <DataGridTextColumn Header="Temperature" Binding="{Binding Temperature}" Width="1.2*">
+              <DataGridTextColumn.ElementStyle>
+                <Style TargetType="TextBlock">
+                  <Setter Property="Foreground" Value="{Binding TemperatureTone, Converter={StaticResource ToneBrush}}" />
+                </Style>
+              </DataGridTextColumn.ElementStyle>
+            </DataGridTextColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+      </StackPanel>
+
+      <TextBlock Text="All sensors" Style="{StaticResource SectionTitle}" />
+      <TextBlock x:Name="NoSensors" Text="Reading sensors..." Style="{StaticResource Muted}" />
+      <DataGrid x:Name="SensorTable" Style="{StaticResource Table}" c:Scrolling.PassWheelToPage="True"
+                SelectionChanged="SensorTable_SelectionChanged" AutomationProperties.Name="All sensors" VerticalScrollBarVisibility="Disabled">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="1.1*">
+            <DataGridTextColumn.ElementStyle>
+              <Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" /></Style>
+            </DataGridTextColumn.ElementStyle>
+          </DataGridTextColumn>
+          <DataGridTextColumn Header="Sensor" Binding="{Binding Name}" Width="2.8*" />
+          <DataGridTextColumn Header="Device" Binding="{Binding Device}" Width="2.4*">
+            <DataGridTextColumn.ElementStyle>
+              <Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" /></Style>
+            </DataGridTextColumn.ElementStyle>
+          </DataGridTextColumn>
+          <DataGridTextColumn Header="Current" Binding="{Binding Current}" Width="*">
+            <DataGridTextColumn.ElementStyle>
+              <Style TargetType="TextBlock"><Setter Property="Foreground" Value="{Binding CurrentTone, Converter={StaticResource ToneBrush}}" /></Style>
+            </DataGridTextColumn.ElementStyle>
+          </DataGridTextColumn>
+          <DataGridTextColumn Header="Min" Binding="{Binding Min}" Width="*" />
+          <DataGridTextColumn Header="Max" Binding="{Binding Max}" Width="*" />
+        </DataGrid.Columns>
+      </DataGrid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

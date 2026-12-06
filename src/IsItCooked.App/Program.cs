@@ -16,7 +16,7 @@ namespace IsItCooked
         static readonly Dictionary<string, Assembly> loaded = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
-        /// The engine and the sensor libraries are embedded in the exe (deflate-compressed resources "lib.&lt;name&gt;.dll", see
+        /// The engine and the libraries are embedded in the exe (deflate-compressed resources "lib.&lt;name&gt;.dll", see
         /// Directory.Build.targets), so the app can be shared as one file. Each library is loaded once and handed out for every
         /// version that asks for it, which is what binding redirects would do if a single exe could have an .exe.config.
         /// </summary>
@@ -56,10 +56,9 @@ namespace IsItCooked
         {
             if (args.Length > 0) { AttachConsole(-1); return CommandLine.Run(args); }
             Updater.CleanUp();
-            System.Windows.Forms.Application.EnableVisualStyles();
-            System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
-            System.Windows.Forms.Application.Run(new MainForm());
-            return 0;
+            var app = new App();
+            app.InitializeComponent();
+            return app.Run();
         }
     }
 }

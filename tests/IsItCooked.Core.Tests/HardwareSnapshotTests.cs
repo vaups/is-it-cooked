@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace IsItCooked.Tests
+{
+    [TestClass]
+    public class HardwareSnapshotTests
+    {
+        [TestInitialize]
+        public void Init() { Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture; }
+
+        static Reading R(string cat, string dev, string type, string name, double? v, string unit = "")
+        {
+            return new Reading { Category = cat, Device = dev, Type = type, Name = name, Unit = unit, Value = v, Min = v, Max = v };
+        }
+
+        static List<Reading> GamingPc()
+        {
+            return new List<Reading>
+            {
+                R("CPU", "AMD Ryzen 7 7800X3D", "Temperature", "Core (Tctl/Tdie)", 72, "°C"),
+                R("CPU", "AMD Ryzen 7 7800X3D", "Power", "Package", 80, "W"),
+                R("CPU", "AMD Ryzen 7 7800X3D", "Load", "CPU Total", 35, "%"),
+                R("CPU", "AMD Ryzen 7 7800X3D", "Clock", "Core #1", 4800, "MHz"),
+                R("CPU", "AMD Ryzen 7 7800X3D", "Clock", "Core #2", 4700, "MHz"),
+                R("CPU", "AMD Ryzen 7 7800X3D", "Load", "CPU Core #1", 50, "%"),
+                R("CPU", "AMD Ryzen 7 7800X3D", "Load", "CPU Core #2", 40, "%"),
+                R("CPU", "AMD Ryzen 7 7800X3D", "Temperature", "Core #1", 91, "°C"),
+                R("CPU", "AMD Ryzen 7 7800X3D", "Voltage", "Core #1 VID", 1.2, "V"),
+                R("GPU", "AMD Radeon(TM) Graphics", "Temperature", "GPU Core", 50, "°C"),
+                R("GPU", "NVIDIA GeForce RTX 4070", "Temperature", "GPU Core", 83, "°C"),
+                R("GPU", "NVIDIA GeForce RTX 4070", "Temperature", "GPU Hot Spot", 96, "°C"),
+                R("GPU", "NVIDIA GeForce RTX 4070", "Power", "GPU Package", 180, "W"),
+                R("Memory", "Total Memory", "Load", "Memory", 93, "%"),
+                R("Storage", "Samsung SSD 990 PRO", "Temperature", "Temperature", 64, "°C"),
+                R("Storage", "WD Blue", "Temperature", "Temperature", 41, "°C"),
+                R("Storage", "Samsung SSD 990 PRO", "Level", "Life", 45, "%"),
+                R("Storage", "Samsung SSD 990 PRO", "Data", "Data Written", 2e12, "bytes"),
+                R("Storage", "WD Blue", "Data", "Data Written", 1e12, "bytes"),
+                R("Power", "Nuvoton NCT6799D", "Voltage", "+12V", 11.2, "V"),
+                R("Fans", "Nuvoton NCT6799D", "Fan", "Fan #1", 0, "RPM"),
+                R("Fans", "Nuvoton NCT6799D", "Fan", "Fan #2", 1200, "RPM"),
+                R("Fans", "NVIDIA GeForce RTX 4070", "Control", "GPU Fan", 45, "%"),
+            };
+        }
+
+        static TileState Tile(HardwareSnapshot s, string cat, string label) { return s.Tiles[cat].Single(t => t.Label == label); }
+
+        [TestMethod]
+        public void EveryTabHasItsTilesInOrder()
+        {
+            var s = HardwareSnapshot.From(new List<Reading>(), new List<int[]>());
+            foreach (var cat in HardwareSnapshot.Categories)
+                CollectionAssert.AreEqual(HardwareSnapshot.TileLabels[cat], s.Tiles[cat].Select(t => t.Label).ToArray(), cat);
+            Assert.AreEqual("n/a", Tile(s, "CPU", "Temperature").Value);
+            Assert.AreEqual(Tone.Muted, Tile(s, "CPU", "Temperature").Tone);
+            Assert.AreEqual("0 of 0", Tile(s, "Fans", "Fans spinning").Value);
+        }
+
+        [TestMethod]
+        public void TheDedicatedGraphicsCardComesFirst()
+        {
+            var s = HardwareSnapshot.From(GamingPc(), new List<int[]>());
+            Assert.AreEqual("NVIDIA GeForce RTX 4070", s.MainGpu);
+            Assert.AreEqual("83.0 °C", Tile(s, "GPU", "Temperature").Value);
+            Assert.AreEqual(Tone.Warn, Tile(s, "GPU", "Temperature").Tone);
+            Assert.AreEqual(Tone.Warn, Tile(s, "GPU", "Hot spot").Tone);
+            var rows = s.RowsFor("GPU");
+            Assert.AreEqual("NVIDIA GeForce RTX 4070", rows.First().Device);
+            Assert.AreEqual("AMD Radeon(TM) Graphics", rows.Last().Device);
+        }
+
+        [TestMethod]
+        public void TilesUseTheRightThresholds()
+        {
+            var s = HardwareSnapshot.From(GamingPc(), new List<int[]>());
+            Assert.AreEqual("72.0 °C", Tile(s, "CPU", "Temperature").Value);
+            Assert.AreEqual(Tone.Good, Tile(s, "CPU", "Temperature").Tone);
+            Assert.AreEqual(Tone.Warn, Tile(s, "Memory", "RAM load").Tone);
+            Assert.AreEqual("64.0 °C", Tile(s, "Storage", "Hottest drive").Value);
+            Assert.AreEqual("Samsung SSD 990 PRO", Tile(s, "Storage", "Hottest drive").Sub);
+            Assert.AreEqual(Tone.Warn, Tile(s, "Storage", "Hottest drive").Tone);
+            Assert.AreEqual(Tone.Warn, Tile(s, "Storage", "Lowest life left").Tone);   // 45 % left: amber
+            Assert.AreEqual("3.00 TB", Tile(s, "Storage", "Total written").Value);
+            Assert.AreEqual("260 W", Tile(s, "Power", "CPU + GPU").Value);
+            Assert.AreEqual(Tone.Bad, Tile(s, "Power", "+12V rail").Tone);
+            Assert.AreEqual("1 of 2", Tile(s, "Fans", "Fans spinning").Value);
+            Assert.AreEqual("Fan #2", Tile(s, "Fans", "Fastest fan").Sub);
+            Assert.AreEqual("45.0 %", Tile(s, "Fans", "GPU fan").Value);
+        }
+
+        [TestMethod]
+        public void TemperaturesCardTakesTheWorstPart()
+        {
+            var s = HardwareSnapshot.From(GamingPc(), new List<int[]>());
+            Assert.AreEqual(2, s.Temperatures.Level);
+            Assert.AreEqual("Getting toasty", s.Temperatures.Headline);
+            Assert.AreEqual("CPU 72.0 °C, GPU 83.0 °C, hot spot 96.0 °C, drive 64.0 °C.", s.Temperatures.Detail);
+
+            var hot = GamingPc(); hot.Add(R("Storage", "Old HDD", "Temperature", "Temperature", 71, "°C"));
+            Assert.AreEqual(3, HardwareSnapshot.From(hot, new List<int[]>()).Temperatures.Level);
+        }
+
+        [TestMethod]
+        public void MissingCpuTemperatureSaysWhy()
+        {
+            var s = HardwareSnapshot.From(new List<Reading> { R("GPU", "NVIDIA GeForce RTX 4070", "Temperature", "GPU Core", 60, "°C") }, new List<int[]>());
+            Assert.AreEqual(0, s.Temperatures.Level);
+            StringAssert.Contains(s.Temperatures.Detail, "CPU temperature needs the sensor driver");
+            StringAssert.StartsWith(s.Temperatures.Detail, "GPU 60.0 °C.");
+            StringAssert.StartsWith(HardwareSnapshot.From(new List<Reading>(), new List<int[]>()).Temperatures.Detail, "No temperatures reported yet.");
+        }
+
+        [TestMethod]
+        public void SensorTableIsSortedByDeviceTypeAndNumber()
+        {
+            var list = new List<Reading>
+            {
+                R("CPU", "CPU A", "Clock", "Core #10", 1, "MHz"),
+                R("CPU", "CPU A", "Clock", "Core #2", 1, "MHz"),
+                R("CPU", "CPU A", "Temperature", "Core #1", 50, "°C"),
+                R("CPU", "CPU A", "Temperature", "Core #1", 51, "°C"),   // same sensor twice: shown once
+                R("CPU", "CPU A", "Mystery", "Thing", 1),
+                R("CPU", "CPU A", "Load", "CPU Total", 5, "%"),
+            };
+            var rows = HardwareSnapshot.From(list, new List<int[]>()).RowsFor("CPU");
+            CollectionAssert.AreEqual(new[] { "Core #1", "Core #2", "Core #10", "CPU Total", "Thing" }, rows.Select(r => r.Name).ToArray());
+        }
+
+        [TestMethod]
+        public void PowerTabAddsCpuAndGpuPower()
+        {
+            var rows = HardwareSnapshot.From(GamingPc(), new List<int[]>()).RowsFor("Power").Select(r => r.Name).ToList();
+            CollectionAssert.Contains(rows, "+12V");
+            CollectionAssert.Contains(rows, "Package");
+            CollectionAssert.Contains(rows, "GPU Package");
+        }
+
+        [TestMethod]
+        public void CoreRowsMatchSensorsToCores()
+        {
+            var s = HardwareSnapshot.From(GamingPc(), new List<int[]> { new[] { 0 }, new[] { 1 } });
+            Assert.AreEqual(2, s.Cores.Count);
+            Assert.AreEqual("Core 0", s.Cores[0].Core);
+            Assert.AreEqual("50.0 %", s.Cores[0].Load);
+            Assert.AreEqual("4,800 MHz", s.Cores[0].Clock);
+            Assert.AreEqual("1.200 V", s.Cores[0].Voltage);
+            Assert.AreEqual("91.0 °C", s.Cores[0].Temperature);
+            Assert.AreEqual(Tone.Bad, s.Cores[0].TemperatureTone);
+            Assert.AreEqual("-", s.Cores[1].Temperature);
+            Assert.AreEqual("-", s.Cores[1].Voltage);
+        }
+
+        [TestMethod]
+        public void EachTabHasSomethingToGraph()
+        {
+            var s = HardwareSnapshot.From(GamingPc(), new List<int[]>());
+            Assert.AreEqual("Core (Tctl/Tdie)", s.DefaultGraph["CPU"].Name);
+            Assert.AreEqual("NVIDIA GeForce RTX 4070", s.DefaultGraph["GPU"].Device);
+            Assert.AreEqual("Samsung SSD 990 PRO", s.DefaultGraph["Storage"].Device);
+            Assert.AreEqual("Fan #2", s.DefaultGraph["Fans"].Name);
+        }
+
+        [TestMethod]
+        public void TableColoursOnlyHotTemperatures()
+        {
+            Assert.AreEqual(Tone.Bad, HardwareSnapshot.ValueTone(R("CPU", "x", "Temperature", "Core", 95)));
+            Assert.AreEqual(Tone.Warn, HardwareSnapshot.ValueTone(R("CPU", "x", "Temperature", "Core", 85)));
+            Assert.AreEqual(Tone.Normal, HardwareSnapshot.ValueTone(R("CPU", "x", "Temperature", "Core", 60)));
+            Assert.AreEqual(Tone.Normal, HardwareSnapshot.ValueTone(R("Storage", "x", "Temperature", "Critical Temperature", 95)));
+            Assert.AreEqual(Tone.Normal, HardwareSnapshot.ValueTone(R("CPU", "x", "Power", "Package", 200)));
+        }
+
+        [TestMethod]
+        public void HistoryKeepsTheLastReadings()
+        {
+            var h = new SensorHistory(3);
+            for (int i = 1; i <= 5; i++) h.Add(new[] { R("CPU", "x", "Temperature", "Core", i), R("CPU", "x", "Info", "Name", 1), R("CPU", "x", "Load", "Total", null) });
+            CollectionAssert.AreEqual(new[] { 3.0, 4.0, 5.0 }, h.Get("CPU|x|Temperature|Core"));
+            Assert.AreEqual(0, h.Get("CPU|x|Info|Name").Length);
+            Assert.AreEqual(0, h.Get(null).Length);
+            Assert.AreEqual(1, h.Count);
+        }
+
+        [TestMethod]
+        public void CsvKeepsTheColumnsOfTheFirstLine()
+        {
+            var w = new StringWriter();
+            using (var csv = new SensorCsv(w))
+            {
+                csv.Write(new List<Reading> { R("CPU", "Ryzen", "Temperature", "Tctl", 61.25, "°C"), R("GPU", "RTX", "Load", "GPU \"Core\"", 3) }, new DateTime(2026, 12, 6, 20, 1, 2));
+                csv.Write(new List<Reading> { R("GPU", "RTX", "Load", "GPU \"Core\"", 4), R("Fans", "x", "Fan", "New", 900) }, new DateTime(2026, 12, 6, 20, 1, 3));
+                csv.Dispose();
+                csv.Write(new List<Reading>(), DateTime.Now);   // after closing: ignored, no exception
+            }
+            var lines = w.ToString().Split(new[] { Environment.NewLine }, StringSplitOptions.RemoveEmptyEntries);
+            Assert.AreEqual(3, lines.Length);
+            Assert.AreEqual("Time,\"Ryzen / Tctl (°C)\",\"RTX / GPU 'Core' ()\"", lines[0]);
+            Assert.AreEqual("2026-12-06 20:01:02,61.25,3", lines[1]);
+            Assert.AreEqual("2026-12-06 20:01:03,,4", lines[2]);
+        }
+    }
+}
