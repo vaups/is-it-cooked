@@ -90,7 +90,7 @@ namespace IsItCooked
         // Triage section state (file offsets)
         class Triage { public uint StackOff, StackSize; public ulong TopOfStack; public bool Ok; }
 
-        static Triage lastTriage;
+        [ThreadStatic] static Triage lastTriage;   // per thread, so two dumps can be read at once
 
         static void ParseTriage(byte[] d, DumpInfo info)
         {

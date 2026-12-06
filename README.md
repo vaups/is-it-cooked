@@ -82,14 +82,15 @@ No. It needs 64-bit Windows 10 or 11.
 
 ## Build it yourself
 
-No Visual Studio or SDK needed. It builds with the C# compiler that's already in Windows:
+You need the free [.NET 10 SDK](https://dotnet.microsoft.com/download) (`winget install Microsoft.DotNet.SDK.10`). Visual Studio is optional:
 
 ```powershell
 git clone <this repository's URL>
 cd is-it-cooked
-.\tools\get-deps.ps1   # downloads the pinned sensor libraries (SHA-256 checked)
-.\build.ps1            # creates dist\IsItCooked.exe, the installer and a share zip
+.\build.ps1   # builds, runs the tests, and creates dist\IsItCooked.exe, the installer and a share zip
 ```
+
+The app itself still runs on the .NET Framework 4.8 that comes with Windows, so the people you share it with don't need to install anything.
 
 ## Contributing
 

@@ -1,0 +1,46 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- IsItCooked-Setup.exe: the per-user installer wizard, with IsItCooked.exe and Uninstall.exe embedded ("payload.*").
+     AnyCPU, so 32-bit Windows gets a friendly "needs 64-bit Windows" message instead of an error. -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>IsItCooked-Setup</AssemblyName>
+    <RootNamespace>IsItCooked.Setup</RootNamespace>
+    <AssemblyTitle>Is It Cooked? Setup</AssemblyTitle>
+    <Description>Installs Is It Cooked? - the PC health &amp; stability checker</Description>
+    <StartupObject>IsItCooked.Setup.Program</StartupObject>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
+    <VersionedManifestSource>setup.manifest</VersionedManifestSource>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>false</GenerateBindingRedirectsOutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Uninstall\**" />
+    <None Remove="Uninstall\**;setup.manifest" />
+    <!-- Shared with the app: the window colours, and the signature-checked PawnIO download (compiled in, so Setup stays one small file). -->
+    <Compile Include="..\IsItCooked.App\MainForm.Theme.cs" Link="Shared\MainForm.Theme.cs" />
+    <Compile Include="..\IsItCooked.Core\Drivers\PawnIo.cs" Link="Shared\PawnIo.cs" />
+    <Reference Include="Microsoft.CSharp" />
+    <EmbeddedResource Include="..\..\assets\logo-256.png" LogicalName="logo.png" Link="Assets\logo.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Built first, then embedded below. Not referenced as libraries. -->
+    <ProjectReference Include="..\IsItCooked.App\IsItCooked.App.csproj" ReferenceOutputAssembly="false" OutputItemType="IsItCookedPayloadApp" />
+    <ProjectReference Include="Uninstall\Uninstall.csproj" ReferenceOutputAssembly="false" OutputItemType="IsItCookedPayloadUninstall" />
+  </ItemGroup>
+
+  <Target Name="IsItCookedEmbedPayload" AfterTargets="ResolveProjectReferences">
+    <Error Condition="'@(IsItCookedPayloadApp)' == '' or '@(IsItCookedPayloadUninstall)' == ''" Text="The app or the uninstaller wasn't built, so there is nothing to put in Setup." />
+    <ItemGroup>
+      <EmbeddedResource Include="@(IsItCookedPayloadApp)" LogicalName="payload.IsItCooked.exe" />
+      <EmbeddedResource Include="@(IsItCookedPayloadUninstall)" LogicalName="payload.Uninstall.exe" />
+    </ItemGroup>
+  </Target>
+
+</Project>

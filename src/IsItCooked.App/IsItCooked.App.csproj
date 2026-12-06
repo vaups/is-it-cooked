@@ -1,0 +1,36 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The app window. Builds IsItCooked.exe: one file with the engine and the sensor libraries inside. -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- The name must stay IsItCooked: the updater, the release files and Setup (which looks for the "IsItCooked" process) rely on it. -->
+    <AssemblyName>IsItCooked</AssemblyName>
+    <RootNamespace>IsItCooked</RootNamespace>
+    <AssemblyTitle>Is It Cooked?</AssemblyTitle>
+    <Description>Is It Cooked? - PC health &amp; stability checker</Description>
+    <StartupObject>IsItCooked.Program</StartupObject>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
+    <VersionedManifestSource>app.manifest</VersionedManifestSource>
+    <EmbedReferences>true</EmbedReferences>
+    <!-- A single exe has no .exe.config, so no binding redirects: Program.Resolve hands out one copy of each library instead. -->
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>false</GenerateBindingRedirectsOutputType>
+    <!-- 1.x was built without a target-framework stamp, so .NET ran the window in its older compatibility mode (older text box,
+         different line wrapping). Keep that until the window is replaced, so this restructure changes nothing you can see. -->
+    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\assets\logo-256.png" LogicalName="logo.png" Link="Assets\logo.png" />
+    <None Remove="app.manifest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\IsItCooked.Core\IsItCooked.Core.csproj" />
+  </ItemGroup>
+
+</Project>

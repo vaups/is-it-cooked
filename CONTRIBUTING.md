@@ -13,42 +13,42 @@ For anything bigger than a small fix, **open an issue to discuss it before you s
 
 ## Set up (5 minutes)
 
-You need **Windows 10 or 11 (64-bit)**, **PowerShell** and **Git**. No Visual Studio and no .NET SDK: the project builds with the C# compiler that ships with Windows.
+You need **Windows 10 or 11 (64-bit)**, **PowerShell**, **Git** and the free **.NET 10 SDK** (`winget install Microsoft.DotNet.SDK.10`). Visual Studio is optional.
 
 ```powershell
 git clone https://github.com/<your-username>/is-it-cooked.git   # your fork of github.com/vaups/is-it-cooked
 cd is-it-cooked
-.\tools\get-deps.ps1     # downloads pinned sensor libraries into lib\ (SHA-256 checked)
-.\build.ps1              # builds everything into dist\
+.\build.ps1              # gets the pinned libraries, builds, runs the tests, and puts everything in dist\
 .\dist\IsItCooked.exe    # run it
 ```
 
-If PowerShell refuses to run the scripts, use `powershell -ExecutionPolicy Bypass -File .\build.ps1` (and the same for `get-deps.ps1`).
+If PowerShell refuses to run the script, use `powershell -ExecutionPolicy Bypass -File .\build.ps1`.
 
-Any editor works. VS Code with the C# extension is nice for highlighting. Remember the language rule below, because the editor won't warn you.
+Any editor works. Visual Studio, VS Code with the C# Dev Kit, and Rider can all open `IsItCooked.sln`.
 
 ## How the code is organised
 
 | Path | What's in it |
 |---|---|
-| `src/MainForm*.cs` | The window: sidebar, pages, tiles, theme (`MainForm.Theme.cs`) |
-| `src/SystemInfo.cs` | Inventory and the **findings** behind the Overview cards |
-| `src/EventScanner.cs` | Reads Windows event logs and error reports for crashes |
-| `src/DumpAnalyzer.cs`, `BugChecks.cs` | Crash dump parser and stop-code explanations |
-| `src/Hw.cs`, `LhmBridge.cs`, `Sensors.cs` | Sensor readings: LibreHardwareMonitor → HWiNFO → Windows/NVML fallbacks |
-| `src/CpuTest.cs`, `MemTest.cs`, `DiskTest.cs` | The stability tests |
-| `src/PawnIo.cs` | Downloads and signature-checks the optional sensor driver |
-| `src/Updater.cs`, `MainForm.Update.cs` | Update check, checksum-verified download and install, and the update banner |
-| `src/Program.cs` | Startup and the command-line mode |
-| `setup/Setup.cs` | The installer wizard and uninstaller |
+| `src/IsItCooked.Core/` | The engine, with no window. Everything below lives here and has unit tests where it can. |
+| `…Core/Findings/` | The rules behind the Overview cards and **What we found** |
+| `…Core/Events/` | Reads Windows event logs and error reports for crashes |
+| `…Core/Crashes/` | Crash dump parser and stop-code explanations |
+| `…Core/Hardware/` | Inventory and sensor readings: LibreHardwareMonitor → HWiNFO → Windows/NVML fallbacks |
+| `…Core/StressTests/` | The CPU, memory and drive tests |
+| `…Core/Drivers/PawnIo.cs` | Downloads and signature-checks the optional sensor driver |
+| `…Core/Updates/Updater.cs` | Update check and checksum-verified download and install |
+| `…Core/CommandLine.cs` | The command-line mode |
+| `src/IsItCooked.App/` | The window: sidebar, pages, tiles, theme and update banner. `Program.cs` starts it and loads the libraries embedded in the exe. |
+| `src/IsItCooked.Cli/` | `IsItCookedCli.exe`, a command-line build for testing |
+| `src/IsItCooked.Setup/` | The installer wizard, and the uninstaller in `Uninstall/` |
+| `tests/IsItCooked.Core.Tests/` | Unit tests (MSTest) |
 | `assets/` | Logo (`logo.svg`), icon, and `make-icon.ps1` to regenerate them |
-| `tools/get-deps.ps1` | Fetches the third-party libraries |
+| `Directory.Build.props` | The version number and settings shared by every project |
 
 ## Code rules
 
-1. **C# 5 only.** Windows' built-in compiler (`csc.exe` from .NET Framework 4.x) only understands C# 5. Don't use:
-   string interpolation `$"..."` (use `string.Format`), `?.` and `??=`, expression-bodied members `=>`, `nameof`, `out var`, tuples `(a, b)`, pattern matching (`is Foo f`), local functions, `using static`, auto-property initializers, or exception filters (`when`).
-   Lambdas, LINQ, generics, `var` and `??` are fine. The build fails loudly if you slip, so just run `.\build.ps1`.
+1. **.NET Framework 4.8, modern C#.** The app runs on the .NET Framework 4.8 that every Windows 10 and 11 PC already has, so nobody has to install a runtime. Current C# features are fine, but only APIs that exist in .NET Framework 4.8. New source files start with `// SPDX-License-Identifier: GPL-3.0-or-later`. A new library needs a GPL-3.0-compatible license (MIT, BSD, Apache-2.0 or MPL-2.0) and an entry in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); ask in an issue first.
 2. **Never change the user's system on your own, and never send anything about it.** Explain the fix and let the user apply it. The only allowed network access is the update check in `Updater.cs` (it downloads only when the user clicks **Update now**) and the user-requested PawnIO download in `PawnIo.cs`.
 3. **Fail gracefully.** No admin rights, no NVIDIA GPU, no sensor driver, an old Windows build: the app must keep working and say what's missing, never crash.
 4. **Plain English in the UI.** Short sentences and no jargon without an explanation. Write "the GPU driver crashed", not "nvlddmkm raised 0xC0000005".
@@ -57,7 +57,7 @@ Any editor works. VS Code with the C# extension is nice for highlighting. Rememb
 ## Testing your change
 
 ```powershell
-.\build.ps1
+.\build.ps1                                         # builds and runs the unit tests
 .\dist\cli\IsItCookedCli.exe --cpu 10              # CPU test engine
 .\dist\cli\IsItCookedCli.exe --mem 512 --passes 1   # memory test engine
 .\dist\cli\IsItCookedCli.exe --hw                   # every sensor reading
@@ -71,6 +71,7 @@ Then open the pages you changed. Some handy test switches:
 - To try Limited mode on an admin account: `$env:__COMPAT_LAYER='RunAsInvoker'; .\dist\IsItCooked.exe`.
 - `ISITCOOKED_UPDATE_FEED=file:///C:/path/feed.json` makes the update check read a local file shaped like GitHub's [latest-release answer](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) instead of asking GitHub. Each asset needs `name`, `browser_download_url` and `digest` (`sha256:<hex>`). Only `file:` URLs work, for the feed and its downloads. To see the banner, build a copy with a lower version number and point it at a feed for your current build.
 - `IsItCookedCli.exe --update-check` shows what the update check finds. `--update-download` also downloads and verifies the file, but never runs it.
+- `.\build.ps1 -CheckLinks` opens every web link the app can show and reports any that are broken. It goes online, so it isn't part of the normal build.
 
 If you can, test both **as administrator** and **without**.
 
@@ -86,8 +87,8 @@ By contributing, you agree that your contribution is released under the project'
 
 ## Releasing (maintainers)
 
-1. Update the version in `src/AssemblyInfo.cs`, `setup/Setup.cs` (the `Version` constant and the assembly attributes), `app.manifest` and `setup/setup.manifest`.
-2. Commit, then tag and push: `git tag v1.1.0` and `git push origin v1.1.0`. The tag must match the version from step 1. The release job refuses to publish otherwise, because the app compares the two to decide whether an update is newer.
+1. Update `IsItCookedVersion` in `Directory.Build.props`. It sets the version of every exe and manifest.
+2. Commit, then tag and push: `git tag v2.0.0` and `git push origin v2.0.0`. The tag must match the version from step 1. The release job refuses to publish otherwise, because the app compares the two to decide whether an update is newer. A tag like `v2.0.0-beta.1` is published as a pre-release of 2.0.0, for testers.
 3. GitHub Actions builds everything and publishes a release with the installer, the portable exe and the share zip.
 4. Everyone gets it in the app: the next time they open it, a banner offers the update. The app finds the files by name, so keep them called `IsItCooked-Setup.exe` and `IsItCooked.exe`. Drafts and pre-releases are never offered.
 

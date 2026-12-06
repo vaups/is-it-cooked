@@ -8,19 +8,27 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write   # only used to publish a release when a v* tag is pushed
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
+  ContinuousIntegrationBuild: 'true'   # restores only what the packages.lock.json files pin
 
 jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - name: Get dependencies (pinned, SHA-256 checked)
-        shell: powershell
-        run: ./tools/get-deps.ps1
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
 
-      - name: Build
+      - name: Build, test and package
         shell: powershell
         run: ./build.ps1
 
@@ -33,29 +41,50 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Memory test failed' }
 
       - name: Upload build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: IsItCooked
+          if-no-files-found: error
           path: |
             dist/IsItCooked-Setup.exe
             dist/IsItCooked.exe
             dist/*.zip
 
-      - name: Publish release (tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write   # only this job can publish, and only for a v* tag
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: IsItCooked
+          path: dist
+
+      - name: Publish release
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          # The in-app updater compares the tag with the version inside the files, so they must match.
+          # v2.0.0 is a release; v2.0.0-beta.1 is a pre-release of 2.0.0. The app never offers pre-releases.
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -notmatch '^v(\d+\.\d+\.\d+)(-[0-9A-Za-z.-]+)?$') { throw "Tag $tag must look like v2.0.0 or v2.0.0-beta.1." }
+          $version = $Matches[1]
+          # The in-app updater compares the release with the version inside the files, so they must match.
           foreach ($f in 'dist/IsItCooked.exe', 'dist/IsItCooked-Setup.exe') {
             $fv = (Get-Item $f).VersionInfo
             $av = [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path $f).Path).Version
-            $fileTag = 'v{0}.{1}.{2}' -f $fv.FileMajorPart, $fv.FileMinorPart, $fv.FileBuildPart
-            $asmTag = 'v{0}.{1}.{2}' -f $av.Major, $av.Minor, $av.Build
-            if ($fileTag -ne $env:GITHUB_REF_NAME -or $asmTag -ne $env:GITHUB_REF_NAME) {
-              throw "$f is $fileTag (assembly $asmTag) but the tag is $env:GITHUB_REF_NAME. Update the version numbers (see CONTRIBUTING.md) and tag again."
+            $fileVersion = '{0}.{1}.{2}' -f $fv.FileMajorPart, $fv.FileMinorPart, $fv.FileBuildPart
+            $asmVersion = '{0}.{1}.{2}' -f $av.Major, $av.Minor, $av.Build
+            if ($fileVersion -ne $version -or $asmVersion -ne $version) {
+              throw "$f is $fileVersion (assembly $asmVersion) but the tag is $tag. Update the version in Directory.Build.props (see CONTRIBUTING.md) and tag again."
             }
           }
-          $zip = (Get-ChildItem dist/*.zip | Select-Object -First 1).FullName
-          gh release create $env:GITHUB_REF_NAME dist/IsItCooked-Setup.exe dist/IsItCooked.exe $zip --title "Is It Cooked? $env:GITHUB_REF_NAME" --generate-notes
+          $zip = "dist/IsItCooked-$version.zip"
+          if (-not (Test-Path $zip)) { throw "$zip is missing." }
+          $flags = @()
+          if ($tag.Contains('-')) { $flags += '--prerelease' }
+          gh release create $tag dist/IsItCooked-Setup.exe dist/IsItCooked.exe $zip --title "Is It Cooked? $tag" --generate-notes @flags
+          if ($LASTEXITCODE -ne 0) { throw 'Publishing the release failed.' }

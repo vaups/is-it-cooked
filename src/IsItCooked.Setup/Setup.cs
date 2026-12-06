@@ -11,12 +11,6 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("Is It Cooked? Setup")]
-[assembly: AssemblyProduct("Is It Cooked?")]
-[assembly: AssemblyDescription("Installs Is It Cooked? - the PC health & stability checker")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
-
 namespace IsItCooked.Setup
 {
     /// <summary>
@@ -29,7 +23,11 @@ namespace IsItCooked.Setup
     /// </summary>
     static class Installer
     {
-        public const string Version = "1.1.0";
+        /// <summary>major.minor.patch, from Directory.Build.props (the same number as the app it installs).</summary>
+        public static string Version
+        {
+            get { var v = typeof(Installer).Assembly.GetName().Version; return v.Major + "." + v.Minor + "." + v.Build; }
+        }
         public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\IsItCooked";
         public const string SettingsKey = @"Software\IsItCooked";   // the app's own settings (update checks)
 

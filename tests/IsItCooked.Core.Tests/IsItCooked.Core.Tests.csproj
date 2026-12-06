@@ -1,0 +1,22 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Unit tests for the engine. Run them with .\build.ps1 (or dotnet test). Tests in the "Links" category go online,
+     so they only run with .\build.ps1 -CheckLinks. -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>IsItCooked.Core.Tests</AssemblyName>
+    <RootNamespace>IsItCooked.Tests</RootNamespace>
+    <PlatformTarget>x64</PlatformTarget>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MSTest" Version="4.5.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\IsItCooked.Core\IsItCooked.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,9 +1,11 @@
 # Build output
 /dist/
+/artifacts/
 /obj/
 /bin/
+TestResults/
 
-# Downloaded by tools/get-deps.ps1 (never commit third-party binaries)
+# Third-party DLLs from builds before 2.0 (NuGet restores them now; never commit third-party binaries)
 /lib/
 
 # Local leftovers

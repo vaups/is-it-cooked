@@ -2,49 +2,25 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace IsItCooked
 {
-    static class Program
+    /// <summary>
+    /// Command-line mode, shared by IsItCookedCli.exe and IsItCooked.exe (when it is started with arguments).
+    /// Exit codes: 0 = passed / done, 2 = errors found, 1 = unknown command (the help text is printed).
+    /// </summary>
+    public static class CommandLine
     {
-        [DllImport("kernel32.dll")] static extern bool AttachConsole(int pid);
-
-        /// <summary>Sensor DLLs are embedded in the exe (resource "lib.&lt;name&gt;.dll") so the app can be shared as one file.</summary>
-        static System.Reflection.Assembly ResolveEmbedded(object sender, ResolveEventArgs e)
-        {
-            string name = new System.Reflection.AssemblyName(e.Name).Name;
-            using (var s = typeof(Program).Assembly.GetManifestResourceStream("lib." + name + ".dll"))
-            {
-                if (s == null) return null;
-                var buf = new byte[s.Length]; s.Read(buf, 0, buf.Length);
-                return System.Reflection.Assembly.Load(buf);
-            }
-        }
-
-        [STAThread]
-        static int Main(string[] args)
-        {
-            AppDomain.CurrentDomain.AssemblyResolve += ResolveEmbedded;
-            if (args.Length > 0) { AttachConsole(-1); return Cli(args); }
-#if !CLI
-            Updater.CleanUp();
-            System.Windows.Forms.Application.EnableVisualStyles();
-            System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
-            System.Windows.Forms.Application.Run(new MainForm());
-#endif
-            return 0;
-        }
-
         static int Arg(string[] a, string name, int def)
         {
             int i = Array.IndexOf(a, name);
             return i >= 0 && i + 1 < a.Length ? int.Parse(a[i + 1]) : def;
         }
 
-        static int Cli(string[] a)
+        public static int Run(string[] a)
         {
+            if (a == null || a.Length == 0) a = new[] { "--help" };
             Action<string> log = s => Console.WriteLine(DateTime.Now.ToString("HH:mm:ss") + "  " + s);
             switch (a[0].ToLowerInvariant())
             {

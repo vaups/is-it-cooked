@@ -1,0 +1,87 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Build steps shared by the projects. Each project switches them on with a property:
+       EmbedReferences=true        puts every referenced DLL inside the exe (compressed), so the app ships as one file.
+       VersionedManifestSource=x   uses manifest x with @VERSION@ replaced by the version from Directory.Build.props. -->
+<Project>
+
+  <Target Name="IsItCookedCheckVersion" BeforeTargets="PrepareForBuild">
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(IsItCookedVersion)', '^\d+\.\d+\.\d+$'))"
+           Text="The version must look like 2.0.1 (major.minor.patch), not '$(IsItCookedVersion)'." />
+  </Target>
+
+  <!-- Deflate-compresses files into OutDir and returns them with LogicalName lib.<file name> (read back by Program.Resolve). -->
+  <UsingTask TaskName="IsItCookedDeflate" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <OutDir ParameterType="System.String" Required="true" />
+      <Outputs ParameterType="Microsoft.Build.Framework.ITaskItem[]" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.IO.Compression" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        Directory.CreateDirectory(OutDir);
+        var list = new System.Collections.Generic.List<ITaskItem>();
+        foreach (var f in Files)
+        {
+            string src = f.GetMetadata("FullPath"), name = Path.GetFileName(src);
+            string dst = Path.Combine(OutDir, name + ".deflate");
+            var stamp = File.GetLastWriteTimeUtc(src);
+            if (!File.Exists(dst) || File.GetLastWriteTimeUtc(dst) != stamp)
+            {
+                using (var input = File.OpenRead(src))
+                using (var output = File.Create(dst))
+                using (var deflate = new DeflateStream(output, CompressionLevel.Optimal))
+                    input.CopyTo(deflate);
+                File.SetLastWriteTimeUtc(dst, stamp);
+            }
+            var item = new Microsoft.Build.Utilities.TaskItem(dst);
+            item.SetMetadata("LogicalName", "lib." + name);
+            list.Add(item);
+        }
+        Outputs = list.ToArray();
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="IsItCookedEmbedReferences" AfterTargets="ResolveAssemblyReferences" Condition="'$(EmbedReferences)' == 'true'">
+    <ItemGroup>
+      <_IicToEmbed Include="@(ReferenceCopyLocalPaths)" Condition="'%(Extension)' == '.dll'" />
+    </ItemGroup>
+    <IsItCookedDeflate Files="@(_IicToEmbed)" OutDir="$(IntermediateOutputPath)embedded">
+      <Output TaskParameter="Outputs" ItemName="_IicEmbedded" />
+    </IsItCookedDeflate>
+    <ItemGroup>
+      <EmbeddedResource Include="@(_IicEmbedded)" />
+      <!-- Not copied next to the exe either: what you run from the build folder is exactly the single file that ships. -->
+      <ReferenceCopyLocalPaths Remove="@(_IicToEmbed)" />
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)" Condition="'%(Extension)' == '.xml' or '%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+
+  <UsingTask TaskName="IsItCookedStampManifest" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Source ParameterType="System.String" Required="true" />
+      <Destination ParameterType="System.String" Required="true" />
+      <Version ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        string text = System.IO.File.ReadAllText(Source).Replace("@VERSION@", Version);
+        if (!System.IO.File.Exists(Destination) || System.IO.File.ReadAllText(Destination) != text)
+            System.IO.File.WriteAllText(Destination, text);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="IsItCookedVersionedManifest" AfterTargets="PrepareForBuild" Condition="'$(VersionedManifestSource)' != ''">
+    <PropertyGroup>
+      <_IicManifest>$(IntermediateOutputPath)$([System.IO.Path]::GetFileName('$(VersionedManifestSource)'))</_IicManifest>
+    </PropertyGroup>
+    <IsItCookedStampManifest Source="$(MSBuildProjectDirectory)\$(VersionedManifestSource)" Destination="$(_IicManifest)" Version="$(AssemblyVersion)" />
+    <PropertyGroup>
+      <ApplicationManifest>$(_IicManifest)</ApplicationManifest>
+    </PropertyGroup>
+  </Target>
+
+</Project>

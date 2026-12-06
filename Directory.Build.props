@@ -1,0 +1,45 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Settings shared by every project. The version number lives here and only here. -->
+<Project>
+  <PropertyGroup>
+    <!-- The app's version: major.minor.patch. Change it here for a release, or build a test copy with .\build.ps1 -Version 2.0.1.
+         It goes into every exe and DLL as x.y.z.0 (the in-app updater compares it with the release tag) and into the exe manifests. -->
+    <IsItCookedVersion Condition="'$(IsItCookedVersion)' == ''">2.0.0</IsItCookedVersion>
+    <Version>$(IsItCookedVersion)</Version>
+    <AssemblyVersion>$(IsItCookedVersion).0</AssemblyVersion>
+    <FileVersion>$(IsItCookedVersion).0</FileVersion>
+    <InformationalVersion>$(IsItCookedVersion)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>Is It Cooked?</Product>
+    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
+    <NeutralLanguage>en</NeutralLanguage>
+
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <Optimize Condition="'$(Configuration)' == 'Release'">true</Optimize>
+    <!-- No PDB in release builds (as before), and no local folder names inside the binaries. -->
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <PathMap>$(MSBuildThisFileDirectory)=/is-it-cooked/</PathMap>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+
+    <!-- Build output goes to artifacts\ at the repo root, not next to the sources. -->
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+
+    <!-- Every package version is pinned in packages.lock.json; CI restores in locked mode so nothing can drift. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(ContinuousIntegrationBuild)' == 'true'">true</RestoreLockedMode>
+    <DisableImplicitNuGetFallbackFolder>true</DisableImplicitNuGetFallbackFolder>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- .NET Framework reference assemblies, so the build doesn't depend on a Developer Pack being installed. -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <!-- Lets modern C# (init, records, ranges, nullable attributes...) compile for .NET Framework. Compile-time only. -->
+    <PackageReference Include="PolySharp" Version="1.17.1" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+  </ItemGroup>
+</Project>

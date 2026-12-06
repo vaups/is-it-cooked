@@ -52,6 +52,10 @@ namespace IsItCooked
             {0x1B8, "Live dump captured during a black-screen event (e.g. power-button hold). Not a crash by itself."}
         };
 
+        /// <summary>Every code with a name, and every code with a hint (used by the tests to keep the two tables in step).</summary>
+        internal static IEnumerable<uint> NamedCodes { get { return names.Keys; } }
+        internal static IEnumerable<uint> HintedCodes { get { return hints.Keys; } }
+
         public static string Name(uint code)
         {
             string n;

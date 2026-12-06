@@ -41,29 +41,49 @@ namespace IsItCooked
         /// <summary>This copy's version (major.minor.patch).</summary>
         public static Version Current { get { return Trim(typeof(Updater).Assembly.GetName().Version); } }
 
-        static Version Trim(Version v) { return new Version(v.Major, v.Minor, Math.Max(0, v.Build)); }
+        internal static Version Trim(Version v) { return new Version(v.Major, v.Minor, Math.Max(0, v.Build)); }
 
         /// <summary>The running exe.</summary>
         public static string ExePath { get { return Assembly.GetEntryAssembly().Location; } }
 
         /// <summary>True when the setup wizard installed this copy: it sits in an IsItCooked folder next to Uninstall.exe.</summary>
-        public static bool IsInstalled
+        public static bool IsInstalled { get { return IsInstallFolder(Path.GetDirectoryName(ExePath)); } }
+
+        internal static bool IsInstallFolder(string dir)
         {
-            get
-            {
-                string dir = Path.GetDirectoryName(ExePath);
-                return string.Equals(Path.GetFileName(dir), "IsItCooked", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(dir, "Uninstall.exe"));
-            }
+            return string.Equals(Path.GetFileName(dir), "IsItCooked", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(dir, "Uninstall.exe"));
         }
 
         /// <summary>Test hook: ISITCOOKED_UPDATE_FEED=file:///... reads release info from a local file instead of GitHub.</summary>
-        static string TestFeed
+        static string TestFeed { get { return TestFeedFrom(Environment.GetEnvironmentVariable("ISITCOOKED_UPDATE_FEED")); } }
+
+        /// <summary>Only local files can stand in for GitHub: anything that isn't a file: URL is ignored.</summary>
+        internal static string TestFeedFrom(string value)
         {
-            get
-            {
-                string f = Environment.GetEnvironmentVariable("ISITCOOKED_UPDATE_FEED");
-                return !string.IsNullOrEmpty(f) && f.StartsWith("file:", StringComparison.OrdinalIgnoreCase) ? f : null;
-            }
+            return !string.IsNullOrEmpty(value) && value.StartsWith("file:", StringComparison.OrdinalIgnoreCase) ? value : null;
+        }
+
+        /// <summary>
+        /// Where an update may be downloaded from: this repository's release files on GitHub over HTTPS, or, with a test feed,
+        /// local files only. The URL is normalised first, so "..", odd casing or escapes can't point it somewhere else.
+        /// </summary>
+        internal static bool IsTrustedDownload(string url, bool testFeed)
+        {
+            Uri u;
+            if (string.IsNullOrEmpty(url) || !Uri.TryCreate(url, UriKind.Absolute, out u)) return false;
+            if (testFeed) return u.IsFile;
+            return u.Scheme == Uri.UriSchemeHttps && u.IsDefaultPort && string.IsNullOrEmpty(u.UserInfo)
+                && u.AbsoluteUri.StartsWith(DownloadPrefix, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>The release page to open in the browser: GitHub's link when it is inside this repository, otherwise the latest-release page.</summary>
+        internal static string SafePageUrl(string page)
+        {
+            Uri u;
+            string fallback = AppInfo.RepoUrl + "/releases/latest";
+            if (string.IsNullOrEmpty(page) || !Uri.TryCreate(page, UriKind.Absolute, out u)) return fallback;
+            return u.Scheme == Uri.UriSchemeHttps && u.IsDefaultPort && string.IsNullOrEmpty(u.UserInfo)
+                && u.AbsoluteUri.StartsWith(AppInfo.RepoUrl + "/", StringComparison.OrdinalIgnoreCase) ? u.AbsoluteUri : fallback;
         }
 
         /// <summary>"Check for updates when the app starts" (About page). On unless the user turns it off.</summary>
@@ -133,7 +153,10 @@ namespace IsItCooked
             return d.TryGetValue(key, out v) && v != null ? v.ToString() : null;
         }
 
-        static UpdateInfo Parse(string json, bool testFeed)
+        static UpdateInfo Parse(string json, bool testFeed) { return Parse(json, testFeed, IsInstalled); }
+
+        /// <summary>Reads GitHub's latest-release answer. installed picks the file: IsItCooked-Setup.exe, or IsItCooked.exe for portable copies.</summary>
+        internal static UpdateInfo Parse(string json, bool testFeed, bool installed)
         {
             var root = new JavaScriptSerializer().DeserializeObject(json) as Dictionary<string, object>;
             if (root == null) throw new InvalidDataException("GitHub sent an unexpected reply.");
@@ -142,12 +165,11 @@ namespace IsItCooked
             if (tag == null || !Version.TryParse(tag.TrimStart('v', 'V'), out v))
                 throw new InvalidDataException("the latest release has no version number (" + (tag ?? "none") + ")");
 
-            string page = Str(root, "html_url");
             var u = new UpdateInfo
             {
                 Version = Trim(v), Tag = tag,
-                PageUrl = page != null && page.StartsWith(AppInfo.RepoUrl + "/", StringComparison.OrdinalIgnoreCase) ? page : AppInfo.RepoUrl + "/releases/latest",
-                AssetName = IsInstalled ? SetupAsset : PortableAsset
+                PageUrl = SafePageUrl(Str(root, "html_url")),
+                AssetName = installed ? SetupAsset : PortableAsset
             };
 
             object list;
@@ -156,11 +178,9 @@ namespace IsItCooked
             {
                 var a = item as Dictionary<string, object>;
                 if (a == null || !string.Equals(Str(a, "name"), u.AssetName, StringComparison.OrdinalIgnoreCase)) continue;
-                string url = Str(a, "browser_download_url") ?? "";
-                bool trusted = testFeed ? url.StartsWith("file:", StringComparison.OrdinalIgnoreCase)
-                                        : url.StartsWith(DownloadPrefix, StringComparison.OrdinalIgnoreCase);
-                if (!trusted) break;   // never download from anywhere else
-                u.AssetUrl = url;
+                string url = Str(a, "browser_download_url");
+                if (!IsTrustedDownload(url, testFeed)) break;   // never download from anywhere else
+                u.AssetUrl = new Uri(url).AbsoluteUri;
                 long size;
                 if (long.TryParse(Str(a, "size"), out size)) u.Size = size;
                 string digest = Str(a, "digest");
@@ -173,14 +193,16 @@ namespace IsItCooked
         static string UpdateDir { get { return Path.Combine(Path.GetTempPath(), "IsItCooked", "update"); } }
 
         /// <summary>Downloads the update and checks it. Returns the file's path, or null (the reason is logged).</summary>
-        public static string Download(UpdateInfo u, Action<string> log, Action<int> progress)
+        public static string Download(UpdateInfo u, Action<string> log, Action<int> progress) { return Download(u, log, progress, UpdateDir); }
+
+        internal static string Download(UpdateInfo u, Action<string> log, Action<int> progress, string folder)
         {
             if (u.AssetUrl == null) { log("This release has no " + u.AssetName + " to download. Get it from the release page instead."); return null; }
             if (string.IsNullOrEmpty(u.Sha256)) { log("GitHub didn't publish a checksum for " + u.AssetName + ", so it can't be verified. Get it from the release page instead."); return null; }
-            string path = Path.Combine(UpdateDir, Path.GetFileNameWithoutExtension(u.AssetName) + "-" + u.Version + ".exe");
+            string path = Path.Combine(folder, Path.GetFileNameWithoutExtension(u.AssetName) + "-" + u.Version + ".exe");
             try
             {
-                Directory.CreateDirectory(UpdateDir);
+                Directory.CreateDirectory(folder);
                 ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
                 log("Downloading " + u.AssetName + " " + u.Version + " from GitHub...");
                 using (var sha = SHA256.Create())

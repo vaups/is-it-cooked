@@ -1,0 +1,29 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Uninstall.exe: the same source as Setup, without a payload, so it always runs the uninstaller. Copied into the install folder. -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>Uninstall</AssemblyName>
+    <RootNamespace>IsItCooked.Setup</RootNamespace>
+    <AssemblyTitle>Is It Cooked? Setup</AssemblyTitle>
+    <Description>Installs Is It Cooked? - the PC health &amp; stability checker</Description>
+    <StartupObject>IsItCooked.Setup.Program</StartupObject>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationIcon>..\..\..\assets\app.ico</ApplicationIcon>
+    <VersionedManifestSource>..\setup.manifest</VersionedManifestSource>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>false</GenerateBindingRedirectsOutputType>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Setup.cs" Link="Setup.cs" />
+    <Compile Include="..\..\IsItCooked.App\MainForm.Theme.cs" Link="Shared\MainForm.Theme.cs" />
+    <Compile Include="..\..\IsItCooked.Core\Drivers\PawnIo.cs" Link="Shared\PawnIo.cs" />
+    <Reference Include="Microsoft.CSharp" />
+  </ItemGroup>
+
+</Project>

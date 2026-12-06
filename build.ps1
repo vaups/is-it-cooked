@@ -1,51 +1,90 @@
 ﻿# SPDX-License-Identifier: GPL-3.0-or-later
-# Builds "Is It Cooked?" with the C# compiler that ships with Windows (.NET Framework 4.x) - no SDK needed.
+# Builds, tests and packages "Is It Cooked?" with the .NET SDK (the SDK version is pinned in global.json).
 # Output (dist\):
 #   IsItCooked-Setup.exe   installer wizard (share this)          IsItCooked.exe   the app as one portable file
 #   IsItCooked-<ver>.zip   installer + README for Discord etc.    cli\             command-line build for testing
+# Options:
+#   -Version 2.0.1   build a test copy with another version number (the real one is set in Directory.Build.props)
+#   -SkipTests       build and package without running the unit tests
+#   -CliOnly         only build dist\cli (quick engine testing)
+#   -CheckLinks      only check that every link the app can open still works (goes online; for maintainers)
 # The icon comes from assets\app.ico; regenerate it with assets\make-icon.ps1 after editing assets\logo.svg.
+[CmdletBinding()]
+param([string]$Version, [switch]$SkipTests, [switch]$CliOnly, [switch]$CheckLinks)
 $ErrorActionPreference = 'Stop'
-$csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-$src = Join-Path $PSScriptRoot 'src'
-$lib = Join-Path $PSScriptRoot 'lib'
-$assets = Join-Path $PSScriptRoot 'assets'
-$out = Join-Path $PSScriptRoot 'dist'
+$root = $PSScriptRoot
+$out = Join-Path $root 'dist'
+
+# No usage data from the build tools.
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+$env:DOTNET_NOLOGO = '1'
+$env:TESTINGPLATFORM_TELEMETRY_OPTOUT = '1'
+
+if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+    throw 'The .NET SDK is needed to build. Install it with: winget install Microsoft.DotNet.SDK.10 (see CONTRIBUTING.md).'
+}
+
+$common = @('-c', 'Release', '-nologo')
+if ($Version) {
+    if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "-Version must look like 2.0.1 (major.minor.patch), not '$Version'." }
+    $common += "-p:IsItCookedVersion=$Version"
+}
+
+function Invoke-Dotnet {
+    & dotnet @args
+    if ($LASTEXITCODE -ne 0) { throw "dotnet $($args[0]) failed (exit code $LASTEXITCODE)." }
+}
+
+# Where a project's build output ends up (asks MSBuild, so it stays right if the layout changes).
+function Get-TargetPath([string]$project) {
+    $props = @('-nologo', '-getProperty:TargetPath', '-p:Configuration=Release')
+    if ($Version) { $props += "-p:IsItCookedVersion=$Version" }
+    $path = (& dotnet msbuild $project @props | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or -not $path -or -not (Test-Path $path)) { throw "Couldn't find the build output of $project." }
+    return $path
+}
+
+$tests = Join-Path $root 'tests\IsItCooked.Core.Tests\IsItCooked.Core.Tests.csproj'
+if ($CheckLinks) {
+    $env:ISITCOOKED_CHECK_LINKS = '1'
+    Invoke-Dotnet test $tests @common --filter 'TestCategory=Links' --logger 'console;verbosity=detailed'
+    return
+}
+
 New-Item -ItemType Directory -Force $out | Out-Null
-$common = @('/nologo', '/codepage:65001', '/optimize+', '/unsafe', '/platform:x64', '/r:System.dll', '/r:System.Core.dll', '/r:System.Management.dll',
-            '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Xml.dll', '/r:System.Web.Extensions.dll', "/r:$lib\LibreHardwareMonitorLib.dll")
-$icon = "/win32icon:$assets\app.ico"
-$logo = "/resource:$assets\logo-256.png,logo.png"
-$all = Get-ChildItem $src -Filter *.cs | ForEach-Object FullName
-$engine = Get-ChildItem $src -Filter *.cs | Where-Object Name -notlike 'MainForm*' | ForEach-Object FullName
+$cliProject = Join-Path $root 'src\IsItCooked.Cli\IsItCooked.Cli.csproj'
+if ($CliOnly) { Invoke-Dotnet build $cliProject @common }
+else {
+    Invoke-Dotnet build (Join-Path $root 'IsItCooked.sln') @common
+    if (-not $SkipTests) { Invoke-Dotnet test $tests @common --no-build --filter 'TestCategory!=Links' }
+}
 
-& $csc @common /target:exe /define:CLI $icon "/out:$out\IsItCookedCli.exe" @engine
-if ($LASTEXITCODE -ne 0) { throw 'CLI build failed' }
-New-Item -ItemType Directory -Force "$out\cli" | Out-Null; Copy-Item "$lib\*.dll" "$out\cli" -Force; Move-Item "$out\IsItCookedCli.exe" "$out\cli\IsItCookedCli.exe" -Force
-if ($args -contains '-CliOnly') { return }
+# Command-line build for testing: the exe and its libraries, side by side.
+$cli = Join-Path $out 'cli'
+if (Test-Path $cli) { Remove-Item $cli -Recurse -Force }
+New-Item -ItemType Directory $cli | Out-Null
+Copy-Item (Join-Path (Split-Path (Get-TargetPath $cliProject)) '*') $cli -Recurse
+"Built: $cli\IsItCookedCli.exe"
+if ($CliOnly) { return }
 
-# Single-file GUI: sensor DLLs + logo embedded as resources. (PawnIO is downloaded on request, never bundled.)
-$res = @(Get-ChildItem "$lib\*.dll" | ForEach-Object { "/resource:$($_.FullName),lib.$($_.Name)" })
-& $csc @common /target:winexe "/win32manifest:$PSScriptRoot\app.manifest" $icon $logo "/out:$out\IsItCooked.exe" @res @all
-if ($LASTEXITCODE -ne 0) { throw 'GUI build failed' }
+# The app as one portable file (the engine and the sensor libraries are inside it), and the installer.
+Copy-Item (Get-TargetPath (Join-Path $root 'src\IsItCooked.App\IsItCooked.App.csproj')) (Join-Path $out 'IsItCooked.exe') -Force
 "Built: $out\IsItCooked.exe"
+$setup = Join-Path $out 'IsItCooked-Setup.exe'
+Copy-Item (Get-TargetPath (Join-Path $root 'src\IsItCooked.Setup\IsItCooked.Setup.csproj')) $setup -Force
+"Built: $setup"
 
-# Setup wizard (per-user, no admin): the same source builds Uninstall.exe (no payload) and
-# IsItCooked-Setup.exe (IsItCooked.exe + Uninstall.exe embedded). AnyCPU so 32-bit Windows gets a friendly message.
-$obj = Join-Path $PSScriptRoot 'obj'
-New-Item -ItemType Directory -Force $obj | Out-Null
-$setupArgs = @('/nologo', '/codepage:65001', '/optimize+', '/platform:anycpu', '/target:winexe', "/win32manifest:$PSScriptRoot\setup\setup.manifest", $icon,
-               '/r:System.dll', '/r:System.Core.dll', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:Microsoft.CSharp.dll')
-$setupSrc = @("$PSScriptRoot\setup\Setup.cs", "$src\MainForm.Theme.cs", "$src\PawnIo.cs")
-& $csc @setupArgs "/out:$obj\Uninstall.exe" @setupSrc
-if ($LASTEXITCODE -ne 0) { throw 'Uninstaller build failed' }
-& $csc @setupArgs $logo "/resource:$out\IsItCooked.exe,payload.IsItCooked.exe" "/resource:$obj\Uninstall.exe,payload.Uninstall.exe" "/out:$out\IsItCooked-Setup.exe" @setupSrc
-if ($LASTEXITCODE -ne 0) { throw 'Setup build failed' }
-"Built: $out\IsItCooked-Setup.exe"
-
-# Share package for Discord etc.: the installer + a short README, zipped (stays under Discord's 10 MB free upload limit).
-$v = (Get-Item "$out\IsItCooked-Setup.exe").VersionInfo
-$zip = Join-Path $out ("IsItCooked-{0}.{1}.{2}.zip" -f $v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart)
-Copy-Item "$PSScriptRoot\setup\README-for-friends.txt" "$obj\README.txt" -Force
-Copy-Item "$PSScriptRoot\THIRD-PARTY-NOTICES.md" "$obj\THIRD-PARTY-NOTICES.txt" -Force
-Compress-Archive -Path "$out\IsItCooked-Setup.exe", "$obj\README.txt", "$obj\THIRD-PARTY-NOTICES.txt" -DestinationPath $zip -Force
-"Built: $zip"
+# Share package for Discord etc.: the installer + a short README, zipped. It must stay under Discord's 10 MB upload limit.
+$v = (Get-Item $setup).VersionInfo
+$zip = Join-Path $out ('IsItCooked-{0}.{1}.{2}.zip' -f $v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart)
+$stage = Join-Path $root 'artifacts\package'
+if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+New-Item -ItemType Directory $stage | Out-Null
+Copy-Item $setup $stage
+Copy-Item (Join-Path $root 'src\IsItCooked.Setup\README-for-friends.txt') (Join-Path $stage 'README.txt')
+Copy-Item (Join-Path $root 'THIRD-PARTY-NOTICES.md') (Join-Path $stage 'THIRD-PARTY-NOTICES.txt')
+if (Test-Path $zip) { Remove-Item $zip -Force }
+Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
+$size = (Get-Item $zip).Length
+if ($size -ge 10MB) { throw ('{0} is {1:0.0} MB: it must stay under 10 MB so it can be shared on Discord.' -f (Split-Path $zip -Leaf), ($size / 1MB)) }
+'Built: {0} ({1:0.0} MB)' -f $zip, ($size / 1MB)

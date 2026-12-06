@@ -1,0 +1,28 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Everything that isn't UI: crash and event scanning, sensors, findings, stress tests, updates. Used by the app and the CLI. -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>IsItCooked.Core</AssemblyName>
+    <RootNamespace>IsItCooked</RootNamespace>
+    <AssemblyTitle>Is It Cooked? engine</AssemblyTitle>
+    <Description>Is It Cooked? - PC health &amp; stability checker (engine)</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Management" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Sensor library (MPL-2.0). It brings DiskInfoToolkit, RAMSPDToolkit-NDD, BlackSharp.Core, HidSharp and System.Memory with it. -->
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.7-pre785" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="IsItCooked.Core.Tests" />
+  </ItemGroup>
+
+</Project>
