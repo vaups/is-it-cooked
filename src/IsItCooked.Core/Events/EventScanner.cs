@@ -27,9 +27,16 @@ namespace IsItCooked
 
     public static class EventScanner
     {
+        /// <summary>
+        /// The oldest entry in Windows' System log after the last <see cref="Scan"/>: nothing older can be found. A Windows
+        /// upgrade or a full log starts it again. Null when it couldn't be read.
+        /// </summary>
+        public static DateTime? LogStart { get; private set; }
+
         /// <summary>Crash-related events from the last <paramref name="days"/> days, or from everything Windows still has when it is 0 or less. Newest first.</summary>
         public static List<CrashEvent> Scan(int days)
         {
+            LogStart = Oldest("System");
             var list = new List<CrashEvent>();
             // timediff is in milliseconds; with no limit the condition is left out.
             string recent = days > 0 ? "TimeCreated[timediff(@SystemTime) <= " + (long)days * 24 * 3600 * 1000 + "] and " : "";
@@ -47,6 +54,18 @@ namespace IsItCooked
             // The games' crashes that only an error report or a crash dump has.
             GameCrashFiles.AddTo(list, days > 0 ? DateTime.Now.AddDays(-days) : DateTime.MinValue);
             return list.OrderByDescending(e => e.Time).ToList();
+        }
+
+        /// <summary>When the log's first entry was written: logs are read oldest first, so one read is enough.</summary>
+        static DateTime? Oldest(string log)
+        {
+            try
+            {
+                using (var reader = new EventLogReader(new EventLogQuery(log, PathType.LogName, "*")))
+                using (var r = reader.ReadEvent())
+                    return r != null ? r.TimeCreated : null;
+            }
+            catch { return null; }
         }
 
         static void Query(string log, string xpath, List<CrashEvent> list)

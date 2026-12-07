@@ -148,6 +148,26 @@ namespace IsItCooked
             return r;
         }
 
+        /// <summary>
+        /// A device name without the junk a half-read memory chip leaves: "G Skill Intl - F5-5200J   ??z  }? (#3)" becomes
+        /// "G Skill Intl - F5-5200J (#3)". Real names hold no '?', control characters or U+FFFD, so the word with the first
+        /// one goes, and everything after it but the "(#3)".
+        /// </summary>
+        internal static string CleanName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return name;
+            var suffix = System.Text.RegularExpressions.Regex.Match(name, @"\s*\(#\d+\)\s*$");
+            string body = suffix.Success ? name.Substring(0, suffix.Index) : name;
+            int bad = -1;
+            for (int i = 0; i < body.Length && bad < 0; i++)
+                if (body[i] == '?' || body[i] == '�' || char.IsControl(body[i])) bad = i;
+            if (bad < 0) return name;
+            int space = bad > 0 ? body.LastIndexOf(' ', bad - 1) : -1;
+            body = (space > 0 ? body.Substring(0, space) : body.Substring(0, bad)).TrimEnd();
+            if (body.Length == 0) return name;
+            return suffix.Success ? body + " " + suffix.Value.Trim() : body;
+        }
+
         static string Classify(SensorRow r)
         {
             string g = r.Group.ToUpperInvariant(), v = r.Value ?? "";

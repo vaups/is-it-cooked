@@ -44,6 +44,8 @@ namespace IsItCooked.Services
         public Insight Insight { get; private set; }
         /// <summary>The oldest log entry the scan read: how far back "everything" goes.</summary>
         public DateTime OldestData { get; private set; } = DateTime.MaxValue;
+        /// <summary>The first entry in Windows' System log: nothing older can be found (see <see cref="EventScanner.LogStart"/>).</summary>
+        public DateTime? LogStart { get; private set; }
         public bool HasScanned { get; private set; }
         /// <summary>When the last scan finished.</summary>
         public DateTime ScannedAt { get; private set; }
@@ -93,12 +95,14 @@ namespace IsItCooked.Services
             Scanning = true;
             string inventory = null;
             List<CrashEvent> events = null; List<DriveRow> drives = null; List<SystemChange> changes = null;
+            DateTime? logStart = null;
             FindingInputs found = null;
             var dumps = new List<DumpInfo>();
             Background("Scanning", () =>
             {
                 inventory = SystemInfo.Inventory();
                 events = EventScanner.Scan(0);   // everything Windows still has: the range can then change without a new scan
+                logStart = EventScanner.LogStart;
                 try { foreach (var f in Directory.GetFiles(@"C:\Windows\Minidump", "*.dmp")) dumps.Add(DumpAnalyzer.Analyze(f)); }
                 catch { if (!IsAdmin) inventory += "Crash dumps: need admin." + Environment.NewLine; }
                 drives = IsItCooked.Drives.List();
@@ -109,6 +113,7 @@ namespace IsItCooked.Services
                 Scanning = false;
                 if (!ok) return;
                 Inventory = inventory; Events = events; Dumps = dumps; Drives = drives; Changes = changes; inputs = found; HasScanned = true;
+                LogStart = logStart;
                 ScannedAt = DateTime.Now;
                 OldestData = events.Where(e => e.Category != "Info").Select(e => e.Time).Concat(dumps.Select(d => d.CrashTime ?? d.FileTime))
                     .DefaultIfEmpty(DateTime.Now).Min();

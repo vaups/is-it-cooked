@@ -32,10 +32,11 @@ namespace IsItCooked
         {
             try { h.Update(); } catch { return; }
             var t = parent != null ? parent.HardwareType : h.HardwareType;
+            string device = HwMonitor.CleanName(h.Name);
             foreach (var s in h.Sensors)
             {
                 if (s.Name.StartsWith("D3D") || s.Name.Contains("Fullscreen FPS")) continue;
-                var r = new Reading { Device = h.Name, Type = s.SensorType.ToString(), Name = s.Name, Unit = Unit(s.SensorType) };
+                var r = new Reading { Device = device, Type = s.SensorType.ToString(), Name = s.Name, Unit = Unit(s.SensorType) };
                 if (s.Value.HasValue) r.Value = s.Value.Value;
                 if (s.SensorType == SensorType.Data)
                 {
@@ -46,7 +47,7 @@ namespace IsItCooked
                 if (s.SensorType == SensorType.Fan || s.SensorType == SensorType.Control)
                 {
                     list.Add(r);
-                    if (r.Category != "Fans") list.Add(new Reading { Category = "Fans", Device = h.Name, Type = r.Type, Name = s.Name, Unit = r.Unit, Value = r.Value });
+                    if (r.Category != "Fans") list.Add(new Reading { Category = "Fans", Device = device, Type = r.Type, Name = s.Name, Unit = r.Unit, Value = r.Value });
                     continue;
                 }
                 list.Add(r);

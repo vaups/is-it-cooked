@@ -161,6 +161,9 @@ namespace IsItCooked.Tests
             var d116 = DumpAnalyzer.Analyze(new FakeDump(0x116, p2: FakeDump.Nv + 0x10).Save(folder));
             Assert.AreEqual("nvlddmkm.sys", d116.FaultModule);
 
+            var dbe = DumpAnalyzer.Analyze(new FakeDump(0xBE, p1: FakeDump.Dxg + 0x1736).Save(folder));
+            Assert.AreEqual("dxgkrnl.sys+0x1736", dbe.FaultLabel, "0xBE: the read-only address it tried to write to");
+
             var d50 = DumpAnalyzer.Analyze(new FakeDump(0x50, p3: 0xFFFFF900DEADBEEF).Save(folder));
             Assert.IsNull(d50.FaultModule);
             Assert.AreEqual("0xfffff900deadbeef (not inside any loaded driver)", d50.FaultLabel);

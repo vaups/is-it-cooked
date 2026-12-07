@@ -30,38 +30,90 @@ namespace IsItCooked
             return f;
         }
 
+        /// <summary>This many different stop codes or more: the crashes jump around, as they do when RAM or the CPU is unstable.</summary>
+        public const int ManyStopCodes = 4;
+
+        /// <summary>Repairs Windows' own files, in one line PowerShell runs.</summary>
+        public const string RepairWindowsCommand = "DISM /Online /Cleanup-Image /RestoreHealth; sfc /scannow";
+
+        /// <summary>The overclock step, without EXPO/XMP when the RAM runs at stock speed already.</summary>
+        static string UndoOverclock(bool ramAtStock)
+        {
+            return ramAtStock ? "Undo any overclock or undervolt, PBO included." : "Undo any overclock or undervolt, PBO and EXPO/XMP included.";
+        }
+
         /// <summary>
         /// Blue screens. <paramref name="codes"/> are the stop codes in the range (repeats count); the commonest decides the
-        /// steps, unless a crash dump blames a GPU driver (<paramref name="gpuDriverInDump"/>, the maker).
+        /// steps, unless a crash dump blames a GPU driver (<paramref name="gpuDriverInDump"/>, the maker) or there are
+        /// <see cref="ManyStopCodes"/> different ones (then RAM first). <paramref name="ramAtStock"/>: EXPO/XMP is off already.
+        /// <paramref name="repairWindows"/>: Windows' own files are to blame, so the steps end with DISM and sfc.
         /// </summary>
-        public static Finding BlueScreens(Finding f, IEnumerable<uint> codes, string gpuDriverInDump, string gpuVendor, string cpuVendor)
+        public static Finding BlueScreens(Finding f, IEnumerable<uint> codes, string gpuDriverInDump, string gpuVendor, string cpuVendor,
+                                          bool ramAtStock = false, bool repairWindows = false)
         {
             var ranked = (codes ?? new uint[0]).Select(Plain).GroupBy(c => c).OrderByDescending(g => g.Count()).Select(g => g.Key).ToList();
-            var cause = gpuDriverInDump != null ? CrashCause.Gpu : ranked.Count > 0 ? BugChecks.Cause(ranked[0]) : CrashCause.Driver;
+            var cause = gpuDriverInDump != null ? CrashCause.Gpu
+                      : JumpsAround(ranked) ? CrashCause.Memory
+                      : ranked.Count > 0 ? BugChecks.Cause(ranked[0]) : CrashCause.Driver;
             var docs = (ranked.Count == 0 ? new[] { LinkTable.StopCodes } : ranked.Take(2).Select(LinkTable.StopCode)).Select(Link).ToArray();
             var gpuDriver = Link(LinkTable.GpuDriver(gpuDriverInDump ?? gpuVendor));
             switch (cause)
             {
                 case CrashCause.Gpu:
                     With(f, new[] { "Remove the GPU driver with DDU, then install the latest.", "Undo any GPU overclock or undervolt.", "Run the memory test." }, docs);
-                    return With(f, new string[0], gpuDriver, Link(LinkTable.Ddu), MemoryTest());
+                    With(f, new string[0], gpuDriver, Link(LinkTable.Ddu), MemoryTest());
+                    break;
                 case CrashCause.Memory:
-                    With(f, new[] { "Turn off EXPO/XMP and any memory overclock.", "Run the memory test.", "Test overnight with MemTest86+." }, docs);
-                    return With(f, new string[0], MemoryTest(), Link(LinkTable.MemTest86Plus));
+                    With(f, ramAtStock ? new[] { "Run the memory test.", "Test overnight with MemTest86+.", "If it finds errors, test one stick at a time." }
+                                       : new[] { "Turn off EXPO/XMP and any memory overclock.", "Run the memory test.", "Test overnight with MemTest86+." }, docs);
+                    With(f, new string[0], MemoryTest(), Link(LinkTable.MemTest86Plus));
+                    break;
                 case CrashCause.Storage:
                     With(f, new[] { "Back up important files.", "Check the drives' health.", "Update the SSD's firmware with its maker's tool." }, docs);
-                    return With(f, new string[0], DriveDetails());
+                    With(f, new string[0], DriveDetails());
+                    break;
                 case CrashCause.Hardware:
-                    With(f, new[] { "Undo any overclock or undervolt, PBO and EXPO/XMP included.", "Update the BIOS.", "Run the CPU and memory tests." }, docs);
-                    return With(f, new string[0], BiosAndDrivers(), CpuTest(), MemoryTest());
+                    With(f, new[] { UndoOverclock(ramAtStock), "Update the BIOS.", "Run the CPU and memory tests." }, docs);
+                    With(f, new string[0], BiosAndDrivers(), CpuTest(), MemoryTest());
+                    break;
                 default:
                     With(f, new[] { "Update Windows, then the chipset and GPU drivers.", "Undo any overclock or undervolt.", "Run the memory test." }, docs);
-                    return With(f, new string[0], Link(LinkTable.ChipsetDriver(cpuVendor)), gpuDriver, MemoryTest());
+                    With(f, new string[0], Link(LinkTable.ChipsetDriver(cpuVendor)), gpuDriver, MemoryTest());
+                    break;
             }
+            if (repairWindows)
+                With(f, new[] { AdminShell, "Run: " + RepairWindowsCommand }, FindingAction.Copy(CopyCommand, RepairWindowsCommand));
+            return Cap(f, docs.Skip(1));
+        }
+
+        /// <summary>Buttons a card can show before it gets hard to scan.</summary>
+        const int MaxButtons = 4;
+
+        /// <summary>
+        /// Keeps <see cref="MaxButtons"/> buttons: the <paramref name="extras"/> go first (a second stop-code page), then the
+        /// last buttons, but never a Copy button (its command is a step).
+        /// </summary>
+        static Finding Cap(Finding f, IEnumerable<FindingAction> extras)
+        {
+            foreach (var a in extras.Where(a => a != null).Reverse().ToList())
+                if (f.Actions.Count > MaxButtons) f.Actions.Remove(a);
+            for (int i = f.Actions.Count - 1; i >= 0 && f.Actions.Count > MaxButtons; i--)
+                if (f.Actions[i].Kind != ActionKind.CopyText) f.Actions.RemoveAt(i);
+            return f;
         }
 
         /// <summary>0x1000007E is 0x7E with a flag bit; 0xC000021A keeps all its digits.</summary>
-        static uint Plain(uint code) { return (code & 0xF0000000) == 0x10000000 ? code & 0x0FFFFFFF : code; }
+        internal static uint Plain(uint code) { return (code & 0xF0000000) == 0x10000000 ? code & 0x0FFFFFFF : code; }
+
+        /// <summary>
+        /// <see cref="ManyStopCodes"/> different stop codes or more, of more than one kind: crashes that jump around like that
+        /// point at unstable RAM or CPU, or a driver corrupting memory, more than at any one code's usual suspect.
+        /// </summary>
+        public static bool JumpsAround(IEnumerable<uint> codes)
+        {
+            var distinct = (codes ?? new uint[0]).Select(Plain).Distinct().ToList();
+            return distinct.Count >= ManyStopCodes && distinct.Select(BugChecks.Cause).Distinct().Count() > 1;
+        }
 
         public static Finding HardResets(Finding f)
         {
@@ -75,14 +127,24 @@ namespace IsItCooked
                 Link(LinkTable.GpuDriver(gpuVendor)), Link(LinkTable.Ddu), MemoryTest());
         }
 
-        public static Finding HardwareErrors(Finding f)
+        public static Finding HardwareErrors(Finding f, bool ramAtStock = false)
         {
-            return With(f, new[] { "Undo any overclock or undervolt, PBO and EXPO/XMP included.", "Update the BIOS and chipset driver.", "Run the CPU and memory tests." },
+            return With(f, new[] { UndoOverclock(ramAtStock), "Update the BIOS and chipset driver.", "Run the CPU and memory tests." },
                 ShowErrors(), BiosAndDrivers(), CpuTest(), MemoryTest());
         }
 
-        public static Finding DiskWarnings(Finding f)
+        /// <summary>Checks and repairs the file system of these drives ("E:"), in one line PowerShell runs.</summary>
+        public static string CheckDiskCommand(IEnumerable<string> letters) { return string.Join("; ", letters.Select(l => "chkdsk " + l + " /f").ToArray()); }
+
+        /// <summary>Disk warnings. <paramref name="letters"/>: the drives Windows asked to check ("E:"), which get chkdsk.</summary>
+        public static Finding DiskWarnings(Finding f, IList<string> letters = null)
         {
+            if (letters != null && letters.Count > 0)
+            {
+                string command = CheckDiskCommand(letters);
+                return With(f, new[] { "Back up important files.", AdminShell, "Run: " + command, "Answer Y if it asks." },
+                    FindingAction.Copy(CopyCommand, command), ShowErrors(), DriveDetails());
+            }
             return With(f, new[] { "Back up important files.", "Check the drives' health.", "Reseat the drive's cable, or the SSD in its slot." },
                 ShowErrors(), DriveDetails());
         }
@@ -183,6 +245,9 @@ namespace IsItCooked
                 case GameCrashCause.Overlay:
                     var o = d.Overlay;
                     return With(f, new[] { "Turn off the " + (o != null ? o.Name : "overlay") + ".", "Update " + (o != null ? o.App : "its app") + " if you want to keep it." });
+                case GameCrashCause.PcCrashes:
+                    return With(f, new[] { "Fix the PC's blue screens and resets first.", "Then verify the game files in Steam." },
+                        ShowErrors(), VerifyGameFiles(steamAppId));
                 default:
                     return With(f, new[] { "Verify the game files in Steam.", "Update the GPU driver.", "Turn off overlays: Steam, Discord, RivaTuner." },
                         VerifyGameFiles(steamAppId), gpuDriver);

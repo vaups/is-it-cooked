@@ -61,7 +61,9 @@ namespace IsItCooked.Components
 
                 if (ShowHiddenCount && State.HasScanned)
                 {
-                    Hidden.Text = CrashList.HiddenNote(CrashList.CountBefore(State.Events, State.Dumps, State.Cutoff, IncludeAppCrashes));
+                    var notes = new[] { CrashList.HiddenNote(CrashList.CountBefore(State.Events, State.Dumps, State.Cutoff, IncludeAppCrashes)),
+                                        CrashList.LogStartNote(State.LogStart, State.Cutoff, DateTime.Now) };
+                    Hidden.Text = string.Join(" · ", notes.Where(n => n.Length > 0).ToArray());
                     Hidden.Visibility = Hidden.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
                 }
                 else Hidden.Visibility = Visibility.Collapsed;

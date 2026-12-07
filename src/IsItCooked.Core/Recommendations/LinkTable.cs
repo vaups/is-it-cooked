@@ -166,6 +166,7 @@ namespace IsItCooked
             { 0x7B, "bug-check-0x7b--inaccessible-boot-device" }, { 0x7E, "bug-check-0x7e--system-thread-exception-not-handled" },
             { 0x7F, "bug-check-0x7f--unexpected-kernel-mode-trap" }, { 0x8E, "bug-check-0x8e--kernel-mode-exception-not-handled" },
             { 0x9F, "bug-check-0x9f--driver-power-state-failure" }, { 0xA0, "bug-check-0xa0--internal-power-error" },
+            { 0xBE, "bug-check-0xbe--attempted-write-to-readonly-memory" },
             { 0xC2, "bug-check-0xc2--bad-pool-caller" }, { 0xC5, "bug-check-0xc5--driver-corrupted-expool" },
             { 0xD1, "bug-check-0xd1--driver-irql-not-less-or-equal" }, { 0xEF, "bug-check-0xef--critical-process-died" },
             { 0xF4, "bug-check-0xf4--critical-object-termination" }, { 0xFC, "bug-check-0xfc---attempted-execute-of-noexecute-memory" },

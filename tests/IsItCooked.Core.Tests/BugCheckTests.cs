@@ -16,6 +16,8 @@ namespace IsItCooked.Tests
             Assert.AreEqual("VIDEO_TDR_FAILURE", BugChecks.Name(0x116));
             Assert.AreEqual("DPC_WATCHDOG_VIOLATION", BugChecks.Name(0x133));
             Assert.AreEqual("STATUS_SYSTEM_PROCESS_TERMINATED", BugChecks.Name(0xC000021A));
+            Assert.AreEqual("ATTEMPTED_WRITE_TO_READONLY_MEMORY", BugChecks.Name(0xBE));
+            Assert.AreEqual(CrashCause.Driver, BugChecks.Cause(0xBE));
         }
 
         [TestMethod]

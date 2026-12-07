@@ -57,5 +57,17 @@ namespace IsItCooked.Tests
             StringAssert.Contains(report, "    Command: icacls G:\\");
             StringAssert.Contains(report, "[OK] Crashes: No blue screens" + Environment.NewLine + Environment.NewLine + "CRASH TIMELINE");
         }
+
+        [TestMethod]
+        public void TheReportSaysWhenWindowsLogsStartInsideTheRange()
+        {
+            var now = new DateTime(2026, 12, 6, 12, 0, 0);
+            var r = new ReportInput { Created = now, Range = TimeRange.HalfYear, LogStart = new DateTime(2026, 11, 20, 9, 30, 0) };
+            StringAssert.Contains(HealthReport.Build(r), "Windows' logs start 2026-11-20 09:30: nothing older to look at.");
+            r.LogStart = now.AddYears(-1);
+            Assert.IsFalse(HealthReport.Build(r).Contains("logs start"));
+            r.LogStart = null;
+            Assert.IsFalse(HealthReport.Build(r).Contains("logs start"));
+        }
     }
 }

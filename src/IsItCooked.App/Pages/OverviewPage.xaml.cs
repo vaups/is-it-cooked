@@ -110,6 +110,7 @@ namespace IsItCooked.Pages
                 Readings = latest != null ? latest.Readings : new List<Reading>(),
                 Dumps = State.Dumps,
                 Events = State.Events,
+                LogStart = State.LogStart,
                 Changes = State.Changes,
                 TestLogs = new[] { State.Tests.CpuLog.Text, State.Tests.MemoryLog.Text, State.Tests.DiskLog.Text },
             };

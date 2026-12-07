@@ -100,6 +100,16 @@ namespace IsItCooked.Tests
         }
 
         [TestMethod]
+        public void TheLogStartIsNotedOnlyInsideTheRange()
+        {
+            var cutoff = TimeRange.HalfYear.Cutoff(Now);
+            Assert.AreEqual("Logs start Oct 15", CrashList.LogStartNote(new DateTime(2026, 10, 15, 8, 0, 0), cutoff, Now));
+            Assert.AreEqual("", CrashList.LogStartNote(cutoff.AddHours(5), cutoff, Now), "a few hours in: nothing worth saying");
+            Assert.AreEqual("", CrashList.LogStartNote(cutoff.AddDays(-30), cutoff, Now));
+            Assert.AreEqual("", CrashList.LogStartNote(null, cutoff, Now));
+        }
+
+        [TestMethod]
         public void FindingsAndCardsFollowTheRange()
         {
             var x = new FindingInputs { Now = Now, BiosDate = Now.AddMonths(-2) };

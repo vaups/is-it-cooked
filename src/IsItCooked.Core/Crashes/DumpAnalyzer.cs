@@ -176,6 +176,7 @@ namespace IsItCooked
             if (c == 0x7E || c == 0x8E || c == 0x1E || c == 0x3B || c == 0x116 || c == 0x117) addr = info.P2;
             else if (c == 0xD1 || c == 0x0A) addr = info.P4;
             else if (c == 0x50) addr = info.P3;
+            else if (c == 0xBE || c == 0xFC) addr = info.P1;   // the read-only or no-execute address it tried to write to or run
             if (addr != 0 && info.Drivers.Count > 0)
             {
                 var dr = FindDriver(info.Drivers, addr);

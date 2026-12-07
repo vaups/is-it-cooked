@@ -308,6 +308,27 @@ namespace IsItCooked.Tests
             Assert.AreEqual(GameCrashCause.GpuDriver, Why(GameCrashes.FromEvent(Hang(Now), Cs2), Other("GPU", Now)).Cause, "a freeze with a GPU hang");
         }
 
+        [TestMethod]
+        public void ABlueScreenOrResetTheSameDayPutsThePcFirst()
+        {
+            var c = Crash("client.dll", 0xC0000005, Now);
+            var d = Why(c, Other("BSOD", Now.AddHours(-20)));
+            Assert.AreEqual(GameCrashCause.PcCrashes, d.Cause);
+            Assert.AreEqual("PC crashes", d.Label);
+            var reset = new CrashEvent { Time = Now.AddHours(5), Category = "Shutdown", Source = "Microsoft-Windows-Kernel-Power", Summary = "Hard reset or power loss", Severity = 2 };
+            Assert.AreEqual(GameCrashCause.PcCrashes, Why(c, reset).Cause, "a hard reset later that day");
+            Assert.AreEqual(GameCrashCause.Unknown, Why(c, Other("BSOD", Now.AddDays(-2))).Cause, "two days before");
+            Assert.AreEqual(GameCrashCause.Unknown, Why(c, Other("Shutdown", Now)).Cause, "a planned shutdown");
+            Assert.AreEqual(GameCrashCause.GpuDriver, Why(c, Other("BSOD", Now), Other("GPU", Now)).Cause, "a GPU error at the same time comes first");
+            Assert.AreEqual(GameCrashCause.Overlay, Why(Crash("DiscordHook64.dll"), Other("BSOD", Now)).Cause, "so does the overlay it crashed in");
+
+            var events = new List<CrashEvent> { AppError(Now.AddDays(-1)), Other("BSOD", Now.AddDays(-1).AddHours(2)) };
+            var f = GameCrashes.Findings(GameCrashes.Find(events, Cs2, DateTime.MinValue), events, Cs2, "NVIDIA", false).Single();
+            Assert.AreEqual("PC crashes", f.Title);
+            Assert.AreEqual("Fix the PC's blue screens and resets first.", f.Steps[0]);
+            CollectionAssert.AreEqual(new[] { PageIds.Crashes, "steam://validate/730" }, f.Actions.Select(a => a.Target).ToArray());
+        }
+
         // ---- findings and buttons ----
 
         [TestMethod]

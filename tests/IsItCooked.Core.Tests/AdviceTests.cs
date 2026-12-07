@@ -116,6 +116,43 @@ namespace IsItCooked.Tests
         }
 
         [TestMethod]
+        public void RamAtStockSpeedIsNotToldToTurnOffExpo()
+        {
+            var x = Pc();
+            x.RamAtStock = true;
+            x.Events.Add(Bsod("Blue screen 0x1A MEMORY_MANAGEMENT"));
+            x.Events.Add(Ev("Hardware"));
+            var b = Find(x, "Crashes", "1 blue screen");
+            var h = Find(x, "Hardware", "1 hardware error");
+            foreach (var f in new[] { b, h })
+                Assert.IsFalse(f.Steps.Any(s => s.Contains("EXPO")), f.Title + ": " + string.Join(" ", f.Steps));
+            Assert.AreEqual("Run the memory test.", b.Steps[0]);
+            Assert.AreEqual("Undo any overclock or undervolt, PBO included.", h.Steps[0]);
+
+            x.Events.Clear();
+            x.Events.Add(Bsod("Blue screen 0x124 WHEA_UNCORRECTABLE_ERROR"));
+            Assert.AreEqual("Undo any overclock or undervolt, PBO included.", Find(x, "Crashes", "1 blue screen").Steps[0]);
+
+            x.RamAtStock = false;
+            StringAssert.Contains(Find(x, "Crashes", "1 blue screen").Steps[0], "EXPO/XMP");
+        }
+
+        [TestMethod]
+        public void ABlueScreenCardKeepsFourButtons()
+        {
+            var x = Pc("NVIDIA");
+            x.Events.Add(Bsod("Blue screen 0x116 VIDEO_TDR_FAILURE"));
+            x.Events.Add(Bsod("Blue screen 0x116 VIDEO_TDR_FAILURE", 2));
+            x.Events.Add(Bsod("Blue screen 0x7E SYSTEM_THREAD_EXCEPTION_NOT_HANDLED", 3));
+            CollectionAssert.AreEqual(new[] { "Stop code 0x116", "GPU driver", "DDU", "Memory test" }, Find(x, "Crashes", "3 blue screens").Actions.Select(a => a.Label).ToList(),
+                "the second stop code's page goes first");
+
+            x.Events.Add(Bsod("Blue screen 0xBE. Possibly related driver: tm.sys.", 4));
+            CollectionAssert.AreEqual(new[] { "Stop code 0x116", "GPU driver", "DDU", "Copy command" }, Find(x, "Crashes", "4 blue screens").Actions.Select(a => a.Label).ToList(),
+                "the Copy button stays: its command is a step");
+        }
+
+        [TestMethod]
         public void HardwareBlueScreensPointAtTheBios()
         {
             var x = Pc();

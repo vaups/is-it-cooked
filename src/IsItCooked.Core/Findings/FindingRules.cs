@@ -28,6 +28,8 @@ namespace IsItCooked
         public string GpuVendor;
         /// <summary>Who made the CPU: "AMD", "Intel", or null. Picks the chipset driver link.</summary>
         public string CpuVendor;
+        /// <summary>The RAM runs at its stock speed (EXPO/XMP off): the steps don't say to turn EXPO/XMP off.</summary>
+        public bool RamAtStock;
         /// <summary>The GPU quick checks' readings (screens, PCIe link, power); null skips those checks.</summary>
         public GpuQuickInputs Gpu;
         /// <summary>Only events and crash dumps from here on count. Null: the last 180 days.</summary>
@@ -68,17 +70,29 @@ namespace IsItCooked
             var gpuDumps = dumps.Where(d => Vendors.GpuDriverMaker(d.FaultModule) != null).ToList();
             string gpuInDump = gpuDumps.Count > 0 ? Vendors.GpuDriverMaker(gpuDumps[0].FaultModule) : null;
             if (bsods.Count > 0)
+            {
+                var codes = StopCodes(bsods, dumps);
+                var blamed = BlamedDrivers(ev);
+                var repeat = RepeatedCrash(dumps);
+                bool windowsFiles = (blamed.Count > 0 && WindowsFileDrivers.Contains(blamed[0].Key)) ||
+                                    (repeat != null && WindowsFileDrivers.Contains(repeat[0].FaultModule));
                 f.Add(Advice.BlueScreens(new Finding(3, "Crashes", Dates.Count(bsods.Count, "blue screen"),
-                    string.Join("; ", bsods.Select(b => b.Time.ToString("yyyy-MM-dd HH:mm") + " " + b.Summary).ToArray()) +
-                    (gpuInDump != null ? ". Crash dump points at the " + gpuInDump + " driver (" + gpuDumps[0].FaultLabel + ")." : "")),
-                    StopCodes(bsods, dumps), gpuInDump, x.GpuVendor, x.CpuVendor));
+                    BlueScreenDetail(bsods, codes, blamed, repeat, x.Now) +
+                    (gpuInDump != null ? " Crash dump points at the " + gpuInDump + " driver (" + gpuDumps[0].FaultLabel + ")." : "")),
+                    codes, gpuInDump, x.GpuVendor, x.CpuVendor, x.RamAtStock, windowsFiles));
+            }
             else f.Add(new Finding(0, "Crashes", "No blue screens", ""));
 
             var hard = ev.Where(e => e.Source == "Microsoft-Windows-Kernel-Power" && !(e.Summary ?? "").StartsWith("Rebooted after")).ToList();
             if (hard.Count > 0)
+            {
+                // Windows logs the reset when it starts again, so GPU errors just before that are the PC freezing on them.
+                int afterGpu = hard.Count(h => ev.Any(e => (e.Category == "GPU" || e.Category == "GPU live dump") && e.Time <= h.Time && e.Time >= h.Time - GpuBeforeReset));
                 f.Add(Advice.HardResets(new Finding(hard.Count > 1 ? 3 : 2, "Crashes", Dates.Count(hard.Count, "hard reset"),
                     "Restarts without a crash dump: a frozen PC that was switched off, a power cut, or the power supply tripping. " +
-                    "Times: " + string.Join(", ", hard.Select(h => h.Time.ToString("yyyy-MM-dd HH:mm")).ToArray()))));
+                    "Times: " + string.Join(", ", hard.Select(h => h.Time.ToString("yyyy-MM-dd HH:mm")).ToArray()) + "." +
+                    (afterGpu > 0 ? " " + afterGpu + " right after GPU errors." : ""))));
+            }
 
             var gpu = ev.Where(e => (e.Category == "GPU" || (e.Category == "GPU live dump" && e.Severity >= 2))).ToList();
             var black = ev.Count(e => e.Category == "GPU live dump" && (e.Id == 0x1B8 || e.Id == 0x1A8));
@@ -90,12 +104,15 @@ namespace IsItCooked
 
             int whea = ev.Count(e => e.Category == "Hardware");
             f.Add(whea > 0 ? Advice.HardwareErrors(new Finding(3, "Hardware", Dates.Count(whea, "hardware error"),
-                                 "WHEA errors from the CPU, memory controller or PCIe bus. Usually an overclock or failing hardware."))
+                                 "WHEA errors from the CPU, memory controller or PCIe bus. Usually an overclock or failing hardware."), x.RamAtStock)
                            : new Finding(0, "Hardware", "No hardware errors", ""));
 
-            int disk = ev.Count(e => e.Category == "Disk");
-            f.Add(disk > 0 ? Advice.DiskWarnings(new Finding(2, "Drives", Dates.Count(disk, "disk warning"), "Disk, NTFS or NVMe errors in Windows' logs."))
-                           : new Finding(0, "Drives", "No disk errors", ""));
+            var disk = ev.Where(e => e.Category == "Disk").ToList();
+            var letters = CheckDrives(disk);
+            f.Add(disk.Count > 0 ? Advice.DiskWarnings(new Finding(2, "Drives", Dates.Count(disk.Count, "disk warning"),
+                                       (letters.Count > 0 ? string.Join(", ", letters.ToArray()) + (letters.Count == 1 ? " needs" : " need") + " a disk check. " : "") +
+                                       "Disk, NTFS or NVMe errors in Windows' logs."), letters)
+                                 : new Finding(0, "Drives", "No disk errors", ""));
 
             foreach (var r in x.Drives ?? new List<DriveRow>())
             {
@@ -159,6 +176,74 @@ namespace IsItCooked
             }
             if (codes.Count == 0) codes.AddRange(dumps.Where(d => d.BugCheck != 0).Select(d => d.BugCheck));
             return codes;
+        }
+
+        /// <summary>Windows' own file-system and transaction drivers: when Windows blames them, its files or a drive are damaged, or something corrupts memory.</summary>
+        static readonly HashSet<string> WindowsFileDrivers = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "tm.sys", "clfs.sys", "fltmgr.sys", "ntfs.sys" };
+
+        /// <summary>A crash dump with the same stop code at the same place this many times is one bug, not chance.</summary>
+        const int SameCrashRepeats = 3;
+
+        /// <summary>A hard reset this soon after GPU errors: the PC froze on them.</summary>
+        static readonly TimeSpan GpuBeforeReset = TimeSpan.FromMinutes(10);
+
+        /// <summary>
+        /// The drivers Windows names in "Possibly related driver: tm.sys." after blue screens, the most named first, with how
+        /// often. Names keep the case Windows first used.
+        /// </summary>
+        static List<KeyValuePair<string, int>> BlamedDrivers(IEnumerable<CrashEvent> events)
+        {
+            return events.Where(e => e.Category == "BSOD")
+                .Select(e => Regex.Match(e.Summary ?? "", @"[Pp]ossibly related driver:\s*(\S+)"))
+                .Where(m => m.Success).Select(m => m.Groups[1].Value.TrimEnd('.', ','))
+                .Where(n => n.Length > 0)
+                .GroupBy(n => n, StringComparer.OrdinalIgnoreCase)
+                .Select(g => new KeyValuePair<string, int>(g.First(), g.Count()))
+                .OrderByDescending(kv => kv.Value).ToList();
+        }
+
+        /// <summary>The biggest group of crash dumps with the same stop code at the same place (driver + offset), if it repeats; otherwise null.</summary>
+        static List<DumpInfo> RepeatedCrash(IEnumerable<DumpInfo> dumps)
+        {
+            return dumps.Where(d => d.BugCheck != 0 && d.FaultModule != null && d.FaultLabel != null)
+                .GroupBy(d => d.Code + " " + d.FaultLabel.ToLowerInvariant())
+                .Where(g => g.Count() >= SameCrashRepeats)
+                .OrderByDescending(g => g.Count()).Select(g => g.ToList()).FirstOrDefault();
+        }
+
+        /// <summary>
+        /// "Stop codes: 0x1A ×7, 0xC2 ×6, 0x3B. Last: Dec 6." then what the crashes point at: many different codes (unstable
+        /// hardware), one crash over and over (software), and the drivers Windows names.
+        /// </summary>
+        static string BlueScreenDetail(List<CrashEvent> bsods, List<uint> codes, List<KeyValuePair<string, int>> blamed, List<DumpInfo> repeat, DateTime now)
+        {
+            var parts = new List<string>();
+            var groups = codes.Select(Advice.Plain).GroupBy(c => c).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).ToList();
+            if (groups.Count > 0)
+            {
+                bool names = groups.Count <= 2;   // a long list stays short: the two commonest are linked below anyway
+                parts.Add((groups.Count == 1 ? "Stop code: " : "Stop codes: ") + string.Join(", ", groups.Select(g =>
+                    LinkTable.Hex(g.Key) + (names ? " " + BugChecks.Name(g.Key) : "") + (g.Count() > 1 ? " ×" + g.Count() : "")).ToArray()) + ".");
+            }
+            parts.Add("Last: " + Dates.Short(bsods.Max(b => b.Time), now) + ".");
+            if (Advice.JumpsAround(codes))
+                parts.Add(groups.Count + " different stop codes: points at RAM, the CPU or a driver corrupting memory.");
+            if (repeat != null)
+                parts.Add("Same crash " + repeat.Count + " times (" + LinkTable.Hex(repeat[0].Code) + " at " + repeat[0].FaultLabel + "): points at a driver or Windows file, not random RAM errors.");
+            if (blamed.Count > 0)
+            {
+                var top = blamed.Take(3).ToList();
+                parts.Add((top.All(b => WindowsFileDrivers.Contains(b.Key)) ? "Windows blames its own file-system drivers: " : "Windows blames: ") +
+                          string.Join(", ", top.Select(b => b.Key + (b.Value > 1 ? " ×" + b.Value : "")).ToArray()) + ".");
+            }
+            return string.Join(" ", parts.ToArray());
+        }
+
+        /// <summary>The drives Windows asked to check ("Volume E: ... requires an Online Scan"), as "E:", in order.</summary>
+        static List<string> CheckDrives(IEnumerable<CrashEvent> diskEvents)
+        {
+            return diskEvents.SelectMany(e => Regex.Matches(e.Summary ?? "", @"\b[Vv]olume ([A-Za-z]):").Cast<Match>())
+                .Select(m => m.Groups[1].Value.ToUpperInvariant() + ":").Distinct().OrderBy(l => l).ToList();
         }
     }
 }

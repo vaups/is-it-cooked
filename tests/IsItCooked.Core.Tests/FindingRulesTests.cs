@@ -16,7 +16,7 @@ namespace IsItCooked.Tests
 
         static FindingInputs Healthy() { return new FindingInputs { Now = Now, BiosDate = Now.AddMonths(-2) }; }
 
-        static CrashEvent Bsod(int daysAgo) { return new CrashEvent { Time = Now.AddDays(-daysAgo), Category = "BSOD", Source = "Microsoft-Windows-WER-SystemErrorReporting", Id = 1001, Severity = 2, Summary = "0x0000007e" }; }
+        static CrashEvent Bsod(int daysAgo, string summary = "0x0000007e") { return new CrashEvent { Time = Now.AddDays(-daysAgo), Category = "BSOD", Source = "Microsoft-Windows-WER-SystemErrorReporting", Id = 1001, Severity = 2, Summary = summary }; }
         static CrashEvent HardReset(int daysAgo, string summary = "Hard reset or power loss") { return new CrashEvent { Time = Now.AddDays(-daysAgo), Category = "Shutdown", Source = "Microsoft-Windows-Kernel-Power", Id = 41, Severity = 2, Summary = summary }; }
         static CrashEvent Ev(string category, int daysAgo, int id = 0, int severity = 2) { return new CrashEvent { Time = Now.AddDays(-daysAgo), Category = category, Source = "test", Id = id, Severity = severity, Summary = category }; }
         static DriveRow Drive(string letter = "C:", double sizeGB = 1000, double freeGB = 500, string health = "Healthy", string temp = "40 °C") { return new DriveRow { Letter = letter, SizeGB = sizeGB, FreeGB = freeGB, Health = health, Temp = temp, Disk = "Test SSD", UserWrite = "yes" }; }
@@ -46,8 +46,66 @@ namespace IsItCooked.Tests
             x.Events.Add(Bsod(3)); x.Events.Add(Bsod(170)); x.Events.Add(Bsod(200));
             var b = One(Run(x), "Crashes", "2 blue screens");
             Assert.AreEqual(3, b.Level);
-            StringAssert.Contains(b.Detail, Now.AddDays(-3).ToString("yyyy-MM-dd HH:mm"));
-            Assert.IsFalse(b.Detail.Contains("NVIDIA"));
+            Assert.AreEqual("Stop code: 0x7E SYSTEM_THREAD_EXCEPTION_NOT_HANDLED ×2. Last: Dec 3.", b.Detail);
+        }
+
+        [TestMethod]
+        public void BlueScreensAreGroupedByStopCode()
+        {
+            var x = Healthy();
+            x.Events.Add(Bsod(1, "0x0000001a")); x.Events.Add(Bsod(2, "0x1000007e")); x.Events.Add(Bsod(3, "0x0000001a"));
+            Assert.AreEqual("Stop codes: 0x1A MEMORY_MANAGEMENT ×2, 0x7E SYSTEM_THREAD_EXCEPTION_NOT_HANDLED. Last: Dec 5.",
+                One(Run(x), "Crashes", "3 blue screens").Detail, "two codes keep their names; the flag bit is the same code");
+        }
+
+        [TestMethod]
+        public void StopCodesThatJumpAroundPointAtRam()
+        {
+            var x = Healthy();
+            foreach (var s in new[] { "0x0000001a", "0x0000001a", "0x000000c2", "0x0000003b", "0x000000be" }) x.Events.Add(Bsod(x.Events.Count + 1, s));
+            var b = One(Run(x), "Crashes", "5 blue screens");
+            Assert.AreEqual("Stop codes: 0x1A ×2, 0x3B, 0xBE, 0xC2. Last: Dec 5. 4 different stop codes: points at RAM, the CPU or a driver corrupting memory.", b.Detail);
+            Assert.AreEqual("Turn off EXPO/XMP and any memory overclock.", b.Steps[0], "RAM first, though 0x1A alone would say so too");
+
+            x.Events.Clear();
+            foreach (var s in new[] { "0x0000003b", "0x0000007e", "0x000000d1", "0x000000be" }) x.Events.Add(Bsod(x.Events.Count + 1, s));
+            Assert.IsFalse(One(Run(x), "Crashes", "4 blue screens").Detail.Contains("different stop codes"), "four driver codes: still a driver");
+        }
+
+        [TestMethod]
+        public void TheDriversWindowsBlamesAreNamed()
+        {
+            var x = Healthy();
+            x.Events.Add(Bsod(1, "0x000000be (0xffffd38f2a9b7360, 0x8a000001d1e00121). Possibly related driver: tm.sys."));
+            x.Events.Add(Bsod(2, "0x000000be (0xffffd38f2a9b7360, 0x8a000001d1e00121). Possibly related driver: TM.SYS."));
+            x.Events.Add(Bsod(3, "0x0000001a (0x41792). Possibly related driver: clfs.sys."));
+            var b = One(Run(x), "Crashes", "3 blue screens");
+            StringAssert.EndsWith(b.Detail, " Windows blames its own file-system drivers: tm.sys ×2, clfs.sys.");
+            Assert.AreEqual(Advice.RepairWindowsCommand, Copied(b));
+            Assert.AreEqual("Run: " + Advice.RepairWindowsCommand, b.Steps.Last());
+
+            x.Events.Add(Bsod(4, "0x00000116. Possibly related driver: nvlddmkm.sys."));
+            x.Events.Add(Bsod(5, "0x00000116. Possibly related driver: nvlddmkm.sys."));
+            x.Events.Add(Bsod(6, "0x00000116. Possibly related driver: nvlddmkm.sys."));
+            b = One(Run(x), "Crashes", "6 blue screens");
+            StringAssert.EndsWith(b.Detail, " Windows blames: nvlddmkm.sys ×3, tm.sys ×2, clfs.sys.");
+            Assert.IsFalse(b.Actions.Any(a => a.Kind == ActionKind.CopyText), "the GPU driver is blamed most: no Windows repair");
+        }
+
+        [TestMethod]
+        public void TheSameCrashOverAndOverIsSoftware()
+        {
+            var x = Healthy();
+            x.Events.Add(Bsod(1, "0x000000be"));
+            for (int i = 1; i <= 3; i++)
+                x.Dumps.Add(new DumpInfo { FileTime = Now.AddDays(-i), BugCheck = 0xBE, FaultModule = "tm.sys", FaultLabel = "tm.sys+0x17360" });
+            x.Dumps.Add(new DumpInfo { FileTime = Now.AddDays(-4), BugCheck = 0xBE, FaultModule = "tm.sys", FaultLabel = "tm.sys+0x2000" });
+            var b = One(Run(x), "Crashes", "1 blue screen");
+            StringAssert.Contains(b.Detail, " Same crash 3 times (0xBE at tm.sys+0x17360): points at a driver or Windows file, not random RAM errors.");
+            Assert.AreEqual(Advice.RepairWindowsCommand, Copied(b), "tm.sys is Windows' own");
+
+            x.Dumps.RemoveAt(0);
+            Assert.IsFalse(One(Run(x), "Crashes", "1 blue screen").Detail.Contains("Same crash"), "twice is not a pattern");
         }
 
         [TestMethod]
@@ -67,6 +125,19 @@ namespace IsItCooked.Tests
             Assert.AreEqual(2, One(Run(x), "Crashes", "1 hard reset").Level, "\"Rebooted after...\" is not a hard reset");
             x.Events.Add(HardReset(7));
             Assert.AreEqual(3, One(Run(x), "Crashes", "2 hard reset").Level);
+        }
+
+        [TestMethod]
+        public void HardResetsRightAfterGpuErrorsAreCounted()
+        {
+            var x = Healthy();
+            x.Events.Add(HardReset(5)); x.Events.Add(HardReset(6)); x.Events.Add(HardReset(7));
+            x.Events.Add(new CrashEvent { Time = Now.AddDays(-5).AddMinutes(-4), Category = "GPU", Source = "nvlddmkm", Severity = 2, Summary = "GPU" });
+            x.Events.Add(new CrashEvent { Time = Now.AddDays(-6).AddMinutes(2), Category = "GPU live dump", Source = "test", Severity = 1, Summary = "after the reset" });
+            x.Events.Add(new CrashEvent { Time = Now.AddDays(-7).AddMinutes(-30), Category = "GPU", Source = "nvlddmkm", Severity = 2, Summary = "long before" });
+            StringAssert.EndsWith(One(Run(x), "Crashes", "3 hard resets").Detail, ". 1 right after GPU errors.");
+            x.Events.RemoveAt(3);
+            StringAssert.EndsWith(One(Run(x), "Crashes", "3 hard resets").Detail, Now.AddDays(-7).ToString("yyyy-MM-dd HH:mm") + ".");
         }
 
         [TestMethod]
@@ -105,6 +176,22 @@ namespace IsItCooked.Tests
             var x = Healthy();
             x.Events.Add(Ev("Disk", 1)); x.Events.Add(Ev("Disk", 300));
             Assert.AreEqual(2, One(Run(x), "Drives", "1 disk warning").Level);
+        }
+
+        [TestMethod]
+        public void DrivesWindowsWantsCheckedGetChkdsk()
+        {
+            var x = Healthy();
+            var e = Ev("Disk", 1); e.Summary = "Volume E: (\\Device\\HarddiskVolume7) requires an Online Scan."; x.Events.Add(e);
+            var d = One(Run(x), "Drives", "1 disk warning");
+            StringAssert.StartsWith(d.Detail, "E: needs a disk check. ");
+            Assert.AreEqual("chkdsk E: /f", Copied(d));
+
+            var c = Ev("Disk", 2); c.Summary = "The file system structure on volume c: cannot be corrected."; x.Events.Add(c);
+            x.Events.Add(e);
+            d = One(Run(x), "Drives", "3 disk warnings");
+            StringAssert.StartsWith(d.Detail, "C:, E: need a disk check. ");
+            Assert.AreEqual("chkdsk C: /f; chkdsk E: /f", Copied(d));
         }
 
         [TestMethod]

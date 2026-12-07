@@ -17,6 +17,8 @@ namespace IsItCooked
         public IList<Reading> Readings = new List<Reading>();
         public IList<DumpInfo> Dumps = new List<DumpInfo>();
         public IList<CrashEvent> Events = new List<CrashEvent>();
+        /// <summary>The first entry in Windows' System log, or null (see <see cref="EventScanner.LogStart"/>).</summary>
+        public DateTime? LogStart;
         /// <summary>Driver, BIOS and Windows changes (all of them, not only the ones in the range).</summary>
         public IList<SystemChange> Changes = new List<SystemChange>();
         public IList<string> TestLogs = new List<string>();
@@ -60,6 +62,8 @@ namespace IsItCooked
             sb.AppendLine("Is It Cooked? report " + r.Created);
             sb.AppendLine("Time range: " + range.Label + (cutoff > DateTime.MinValue ? " (from " + cutoff.ToString("yyyy-MM-dd HH:mm") + ")" : ""));
             if (older > 0) sb.AppendLine(Dates.Count(older, "older event") + " left out (before the time range).");
+            if (CrashList.LogStartNote(r.LogStart, cutoff, r.Created).Length > 0)
+                sb.AppendLine("Windows' logs start " + r.LogStart.Value.ToString("yyyy-MM-dd HH:mm") + ": nothing older to look at.");
             sb.AppendLine().AppendLine(r.Inventory).AppendLine("FINDINGS");
             foreach (var f in r.Findings)
             {

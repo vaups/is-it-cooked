@@ -71,5 +71,14 @@ namespace IsItCooked
         {
             return older <= 0 ? "" : older + " older hidden";
         }
+
+        /// <summary>
+        /// "Logs start Oct 15" when Windows' log begins inside the range: nothing older is there to find, so a quiet start
+        /// doesn't mean the PC was fine. Empty otherwise.
+        /// </summary>
+        public static string LogStartNote(DateTime? logStart, DateTime cutoff, DateTime now)
+        {
+            return logStart.HasValue && logStart.Value > cutoff.AddDays(1) ? "Logs start " + Dates.Short(logStart.Value, now) : "";
+        }
     }
 }

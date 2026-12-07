@@ -17,6 +17,10 @@ namespace IsItCooked
         public static string GpuVendor;
         /// <summary>"AMD", "Intel" or null.</summary>
         public static string CpuVendor;
+        /// <summary>The RAM runs at its stock speed (see <see cref="RamSpeed.AtStock"/>): EXPO/XMP is off.</summary>
+        public static bool RamAtStock;
+
+        static int Number(object o) { try { return o == null ? 0 : System.Convert.ToInt32(o); } catch { return 0; } }
 
         internal static IEnumerable<ManagementObject> Wmi(string query, string ns = "root\\cimv2")
         {
@@ -57,6 +61,10 @@ namespace IsItCooked
             sb.AppendLine(string.Format("RAM       : {0} GB = {1} x {2}  @ {3} MT/s", total >> 30, mods.Count,
                 string.Join(" / ", mods.Select(o => (Convert.ToInt64(o["Capacity"]) >> 30) + "GB " + o["Manufacturer"] + " " + o["PartNumber"].ToString().Trim()).Distinct().ToArray()),
                 mods.Count > 0 ? mods[0]["ConfiguredClockSpeed"] : "?"));
+            // A query of its own: Windows before 10 has no SMBIOSMemoryType, and the line above must still work there.
+            var speeds = Wmi("SELECT PartNumber, ConfiguredClockSpeed, Speed, SMBIOSMemoryType FROM Win32_PhysicalMemory").ToList();
+            RamAtStock = speeds.Count > 0 && speeds.All(o => RamSpeed.AtStock(Number(o["ConfiguredClockSpeed"]), Number(o["Speed"]),
+                (o["PartNumber"] ?? "").ToString(), Number(o["SMBIOSMemoryType"])));
             HasIgpu = false;
             var gpuNames = new List<string>();
             foreach (var o in Wmi("SELECT Name, DriverVersion, DriverDate FROM Win32_VideoController"))
@@ -92,7 +100,7 @@ namespace IsItCooked
             {
                 Events = ev, Drives = drives, Dumps = dumps,
                 BootConfig = Run("bcdedit.exe", "/enum {current}"),
-                BiosDate = BiosDate, HasIgpu = HasIgpu, GpuVendor = GpuVendor, CpuVendor = CpuVendor,
+                BiosDate = BiosDate, HasIgpu = HasIgpu, GpuVendor = GpuVendor, CpuVendor = CpuVendor, RamAtStock = RamAtStock,
                 RunningDrivers = Wmi("SELECT Name FROM Win32_SystemDriver WHERE State='Running'").Select(o => o["Name"].ToString()).ToList(),
                 Gpu = GpuQuickChecks.Read()
             };

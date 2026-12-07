@@ -154,6 +154,15 @@ namespace IsItCooked
         /// <summary>GPU errors and hardware (WHEA) errors this close to a crash are counted as part of it.</summary>
         public static readonly TimeSpan Near = TimeSpan.FromMinutes(5);
 
+        /// <summary>A blue screen or hard reset this close to a game crash puts the PC first.</summary>
+        public static readonly TimeSpan SameDay = TimeSpan.FromHours(24);
+
+        /// <summary>A blue screen, or a restart Windows didn't plan (Kernel-Power 41).</summary>
+        static bool PcCrash(CrashEvent e)
+        {
+            return e.Category == "BSOD" || (e.Category == "Shutdown" && e.Source == "Microsoft-Windows-Kernel-Power");
+        }
+
         /// <summary>The start of the file names of each maker's user-mode graphics driver (the part a game loads).</summary>
         static readonly KeyValuePair<string, string[]>[] GpuDriverDlls =
         {
@@ -197,7 +206,7 @@ namespace IsItCooked
         /// <summary>
         /// The likely cause of one crash, in this order: a crash inside the GPU driver or the game losing the GPU; out of
         /// memory; a GPU error or a hardware (WHEA) error at the same time; an access violation after the memory test found
-        /// errors; a crash inside an overlay; otherwise unknown.
+        /// errors; a crash inside an overlay; a blue screen or hard reset the same day; otherwise unknown.
         /// </summary>
         public static CrashDiagnosis Diagnose(GameCrash c, IEnumerable<CrashEvent> events, bool memoryTestFailed)
         {
@@ -207,7 +216,8 @@ namespace IsItCooked
             if (GpuLost.Contains(c.Code)) return new CrashDiagnosis(GameCrashCause.GpuDriver, "GPU driver", "The game lost the GPU: the driver reset it.");
             if (NoMemory.Contains(c.Code)) return new CrashDiagnosis(GameCrashCause.OutOfMemory, "Out of memory", "Windows ran out of memory for the game.");
 
-            var near = (events ?? Enumerable.Empty<CrashEvent>()).Where(e => e != null && (e.Time - c.Time).Duration() <= Near).ToList();
+            var all = (events ?? Enumerable.Empty<CrashEvent>()).Where(e => e != null).ToList();
+            var near = all.Where(e => (e.Time - c.Time).Duration() <= Near).ToList();
             if (near.Any(e => e.Category == "GPU" || e.Category == "GPU live dump"))
                 return new CrashDiagnosis(GameCrashCause.GpuDriver, "GPU driver", "A GPU error at the same time.");
             if (near.Any(e => e.Category == "Hardware"))
@@ -218,6 +228,9 @@ namespace IsItCooked
             var overlay = Overlay(c.Module);
             if (overlay != null)
                 return new CrashDiagnosis(GameCrashCause.Overlay, overlay.Name, "Crashed in the " + overlay.Name + " (" + c.Module + ").") { Overlay = overlay };
+            // A PC that blue-screens or resets the same day: the game is a victim, not the cause.
+            if (all.Any(e => PcCrash(e) && (e.Time - c.Time).Duration() <= SameDay))
+                return new CrashDiagnosis(GameCrashCause.PcCrashes, "PC crashes", "The PC crashed the same day.");
             return new CrashDiagnosis(GameCrashCause.Unknown, "Unknown cause",
                 c.Hang ? "Stopped responding." : c.Module != null ? "Crashed in " + c.Module + " (" + LinkTable.Hex(c.Code) + ")." : "No details.");
         }
@@ -310,7 +323,7 @@ namespace IsItCooked
         }
     }
 
-    public enum GameCrashCause { GpuDriver, UnstableRam, OutOfMemory, Overlay, Unknown }
+    public enum GameCrashCause { GpuDriver, UnstableRam, OutOfMemory, Overlay, PcCrashes, Unknown }
 
     /// <summary>The likely cause of a game crash, and why.</summary>
     public sealed class CrashDiagnosis
