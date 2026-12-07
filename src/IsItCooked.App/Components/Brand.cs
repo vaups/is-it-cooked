@@ -9,8 +9,9 @@ namespace IsItCooked.Components
 {
     /// <summary>
     /// The app's colours. The brushes are never frozen: switching theme changes their colour in place, so everything
-    /// painted with them updates at once. XAML uses them through {x:Static c:Brand.Warn} or the ToneBrush converter, not
-    /// through resources: WPF freezes brushes kept in application resources. Green, amber and red are darker in the light theme so they stay readable.
+    /// painted with them updates at once. XAML uses them through {x:Static c:Brand.Warn}, {Binding Source={x:Static c:Brand.Warn}}
+    /// inside templates and styles, or the ToneBrush converter, not through resources: WPF freezes brushes kept in
+    /// application resources and brushes set directly in a template or style. Green, amber and red are darker in the light theme so they stay readable.
     /// </summary>
     public static class Brand
     {
@@ -42,13 +43,19 @@ namespace IsItCooked.Components
 
         public static void Apply(bool dark, Color text, Color muted)
         {
-            Text.Color = text;
-            Muted.Color = muted;
-            Good.Color = dark ? Color.FromRgb(59, 179, 103) : Color.FromRgb(16, 124, 65);
-            Info.Color = dark ? Color.FromRgb(88, 150, 240) : Color.FromRgb(0, 95, 184);
-            Warn.Color = dark ? Color.FromRgb(240, 178, 50) : Color.FromRgb(157, 93, 0);
-            Bad.Color = dark ? Color.FromRgb(237, 66, 69) : Color.FromRgb(196, 43, 28);
-            Accent.Color = dark ? AccentColor : Color.FromRgb(31, 99, 214);
+            Set(Text, text);
+            Set(Muted, muted);
+            Set(Good, dark ? Color.FromRgb(59, 179, 103) : Color.FromRgb(16, 124, 65));
+            Set(Info, dark ? Color.FromRgb(88, 150, 240) : Color.FromRgb(0, 95, 184));
+            Set(Warn, dark ? Color.FromRgb(240, 178, 50) : Color.FromRgb(157, 93, 0));
+            Set(Bad, dark ? Color.FromRgb(237, 66, 69) : Color.FromRgb(196, 43, 28));
+            Set(Accent, dark ? AccentColor : Color.FromRgb(31, 99, 214));
+        }
+
+        /// <summary>A brush that got frozen anyway keeps its colour: a wrong shade beats an error on every theme change.</summary>
+        static void Set(SolidColorBrush brush, Color color)
+        {
+            if (!brush.IsFrozen) brush.Color = color;
         }
     }
 

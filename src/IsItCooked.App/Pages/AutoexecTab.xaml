@@ -46,12 +46,13 @@
                             SelectedItem="{Binding Selected}" ToolTip="{Binding Tip}"
                             Visibility="{Binding IsChoice, Converter={StaticResource BoolToVisibility}}"
                             AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Tip}" />
-                  <!-- A value the game won't take: what it takes, with an icon so it isn't colour alone. -->
+                  <!-- A value the game won't take: what it takes, with an icon so it isn't colour alone.
+                       In a template the brand brush goes through a binding: WPF freezes brushes set directly in one. -->
                   <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center"
                               Visibility="{Binding IsInvalid, Converter={StaticResource BoolToVisibility}}">
                     <ui:SymbolIcon Symbol="Warning24" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center"
-                                   Foreground="{x:Static c:Brand.Warn}" />
-                    <TextBlock Text="{Binding Problem}" FontSize="13" VerticalAlignment="Center" Foreground="{x:Static c:Brand.Warn}" />
+                                   Foreground="{Binding Source={x:Static c:Brand.Warn}}" />
+                    <TextBlock Text="{Binding Problem}" FontSize="13" VerticalAlignment="Center" Foreground="{Binding Source={x:Static c:Brand.Warn}}" />
                   </StackPanel>
                 </Grid>
               </DataTemplate>
