@@ -44,6 +44,12 @@
         <Setter Property="CanUserSortColumns" Value="False" />
         <Setter Property="GridLinesVisibility" Value="Horizontal" />
         <Setter Property="FontSize" Value="13" />
+        <Style.Triggers>
+          <!-- An empty table has nothing to read, and Tab out of it would skip what comes after it. -->
+          <Trigger Property="HasItems" Value="False">
+            <Setter Property="IsTabStop" Value="False" />
+          </Trigger>
+        </Style.Triggers>
       </Style>
     </ResourceDictionary>
   </Application.Resources>

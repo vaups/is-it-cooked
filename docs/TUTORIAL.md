@@ -14,7 +14,7 @@ Start with Part 1: it takes about 5 minutes and covers what most people need. Pa
 
 1. Download **IsItCooked-Setup.exe** from the [latest release](../../../releases/latest).
 2. If Windows says *"Windows protected your PC"*, click **More info → Run anyway**. This happens with any app that isn't code-signed.
-3. In the wizard, keep **Install the sensor driver** ticked if you want CPU temperatures, voltages and fan speeds. Windows will ask for permission for that part.
+3. In the wizard, keep **Install the sensor driver** ticked if you want CPU temperatures, voltages and fan speeds. Windows asks for permission for that part.
 4. Open **Is It Cooked?** from the desktop or Start menu. Click **Yes** if Windows asks for administrator rights: the app can see a lot more that way.
 
 ### 2. Read the verdict
@@ -38,13 +38,9 @@ Each card checks one thing:
 | **Temperatures** | CPU, GPU and drive temperatures right now |
 | **Windows setup** | Old BIOS, risky "tweaks", too many hardware tools fighting each other |
 
-Under the cards, **What we found** lists only what needs fixing, worst first. Click one for the details: what it means, numbered steps to fix it, and buttons. A button may open the official driver or support page in your browser, copy a command for you to paste into PowerShell (run as administrator), or open the right page of the app, such as the Memory test. Nothing opens or runs until you click. **Save full report** writes the same steps and links into the text file.
+Under the cards, **What we found** lists only what needs fixing, worst first. Click one to see what it means, numbered steps to fix it, and buttons. A button opens the official driver or support page in your browser, copies a command for you to paste into PowerShell (run as administrator), or opens the right page of the app, such as the Memory test. Point at a button to see which. Nothing opens or runs until you click. **Save report** writes it all to a text file.
 
-**Pick a time range.** The app looks at the last 180 days unless you change it. Use the range box at the top to pick 24 hours, 7, 30 or 90 days, **All time** (everything Windows still has), or **Since a date...**. When the app can date your GPU driver, BIOS or last Windows upgrade, the list also has choices like **Since NVIDIA driver 581.80 (Nov 20)**. The verdict, cards and findings are worked out again for the range you pick, and a note such as "12 older hidden" says what's left out. The Crashes & errors page and the saved report use the same range, and the app remembers it.
-
-**The crash timeline** shows crashes and errors per day (per hour for 24 hours, per week or month for long ranges). Red is a crash, amber a warning, grey an app crash. Thin blue lines mark GPU driver, BIOS and Windows updates. Point at a bar, or use the arrow keys, to read what happened that day. Click a bar to open its events on the Crashes & errors page.
-
-If crashes stopped after one of those updates, the Overview says so, for example: "No GPU crashes since NVIDIA driver 581.80 (Nov 20)". Point at it to see how many there were before. Click **Show since then** to switch the range. If crashes *started* after an update, it says that too: that update may be the cause.
+The app looks at the last 180 days. To change that, see [Time range and crash timeline](#time-range-and-crash-timeline).
 
 ### 3. "My PC is cooked." Now what?
 
@@ -55,11 +51,11 @@ Try these in order. Most problems are fixed by the first one or two.
 | **Stability** | Undo any overclock or undervolt (CPU, GPU, RAM/XMP/EXPO). Update the chipset and GPU drivers. Then run the Memory test (step 4). |
 | **Graphics** | Do a clean GPU driver reinstall (use DDU in Safe Mode, then install the latest driver). Reseat the GPU power cable at both ends. Check the GPU hot spot on the **Hardware** page, **GPU** tab. |
 | **Hardware errors** | Undo overclocks, update the BIOS, then run the CPU and Memory tests. These errors almost always mean hardware or overclock instability. |
-| **Drives** | Free up space so 10–15% stays free. Back up right away if a drive's health isn't "Healthy". If a drive says "only admins can write here", see [Drive tests](#drive-tests). |
+| **Drives** | Free up space so 10–15% stays free. Back up right away if a drive's health isn't "Healthy". If a finding says apps can't write to a drive, see [Drive tests](#drive-tests). |
 | **Temperatures** | Clean the dust out, check that all fans spin, and improve case airflow. Old thermal paste can be replaced. |
 | **Windows setup** | Update the BIOS from your motherboard maker's site (see [BIOS & drivers](#bios--drivers)). Keep one monitoring tool and one RGB tool, and uninstall the rest. |
 
-The **Crashes & errors** page shows each event with its date, for the same time range as the Overview. Click one to see details. Its timeline works like the Overview's: click a bar to jump to that day's events.
+The **Crashes & errors** page lists every event with its date. Click one to see its details.
 
 ### 4. Run your first test
 
@@ -74,13 +70,34 @@ Open **Stability tests**.
 
 ### 5. Keep it up to date
 
-When a new version is out, a banner on the **Overview** page says so. Click **Update now**: the app downloads it, checks it, and reopens as the new version a few seconds later. Clicked **Not now**? The **● Update** line in the sidebar brings the banner back. **Settings** has a **Check now** button, and a **Check at startup** switch to turn off if you'd rather the app didn't check by itself.
+When a new version is out, a banner on the **Overview** says so. Click **Update now**: the app downloads it, checks it, and reopens as the new version a few seconds later. Clicked **Not now**? The **● Update** line in the sidebar brings the banner back.
 
 That's the basics. 🎉
 
 ---
 
 ## Part 2: Going deeper
+
+### Time range and crash timeline
+
+The Overview, **Crashes & errors** and the saved report all use one time range: 180 days unless you change it. Pick it in the box on either page, or in **Settings**:
+
+- 24 hours, 7, 30, 90 or 180 days
+- **All time**: everything Windows still has
+- **Since a date...**: opens a calendar
+- **Since NVIDIA driver 581.80 (Nov 20)** and the like, when the app can date your GPU driver, BIOS or last Windows upgrade. These follow the change: after the next driver update, it means the new driver.
+
+The verdict, cards and findings are worked out again for the range, and a note such as "12 older hidden" says what's left out. The app remembers your choice.
+
+**The crash timeline** shows crashes and errors per day (per hour for 24 hours, per week or month for long ranges). Red is a crash, amber a warning, grey an app crash. Thin blue lines mark GPU driver, BIOS and Windows updates. Point at a bar, or use the arrow keys, to read what happened. Click a bar, or press Enter, to open its events on **Crashes & errors**.
+
+If crashes stopped after one of those updates, the Overview says so, for example: "No GPU crashes since NVIDIA driver 581.80 (Nov 20)". Point at it to see how many there were before. **Show since then** switches the range. If crashes *started* after an update, it says that too: that update may be the cause.
+
+### Settings
+
+- **Theme**: System, Light or Dark.
+- **Updates**: **Check now** asks GitHub right away. **Check at startup** asks each time the app opens; turn it off if you'd rather it didn't. Only the version number comes back: nothing about your PC is sent.
+- **Time range**: the same range as on the Overview. The app opens with the last one you picked.
 
 ### The Hardware page
 
@@ -119,7 +136,7 @@ On NVIDIA cards the **GPU** tab's sensor list also shows two rows:
 
 ### BIOS & drivers
 
-This page lists your board (or, for laptops and prebuilt PCs, the model), the BIOS version and date, and the GPU and chipset driver versions with their dates.
+This page lists your board (or, for laptops and prebuilt PCs, the model), the BIOS version and date, and the GPU and chipset driver versions with their dates. The **Old BIOS** finding has a button that opens it.
 
 Next to the BIOS it says **Update optional** or **Update suggested**. Point at it to see why: a BIOS over 9 months old, or hardware errors and blue screens that BIOS updates often fix, make it suggested.
 
@@ -131,7 +148,7 @@ Next to the BIOS it says **Update optional** or **Update suggested**. Point at i
 
 Two things unlock CPU temperature, per-core power, motherboard voltages and most fans:
 
-1. **The PawnIO sensor driver.** Tick it in the installer, or click **Get more sensors** on the **Hardware** page. The app downloads it from PawnIO's official page, checks its signature, then Windows asks for permission.
+1. **The PawnIO sensor driver.** Tick it in the installer, or click **Get more sensors...** on the **Hardware** page (**CPU**, **Power** or **Fans** tab). The app downloads it from PawnIO's official page, checks its signature, then Windows asks for permission.
 2. **Administrator rights.** If the sidebar says *Limited mode*, click **Restart as admin**.
 
 Already use HWiNFO64? Turn on **Settings → Shared Memory Support** in HWiNFO and leave it running: Is It Cooked? picks up its readings automatically.
@@ -149,11 +166,13 @@ Some other event types:
 - **Live kernel event** (for example `0x141`, `0x1B8`): Windows recorded a GPU hang or black screen and recovered. Not a crash by itself, but several in a row point at the graphics driver or card.
 - **Hard reset with no crash dump**: the PC froze or lost power and had to be switched off. Common causes are a hard freeze, a power cut, or a power supply shutting off under load.
 
+Tick **App crashes** to list programs that crashed too. **Open dump...** reads a crash dump file you pick.
+
 Tip: if the same driver shows up in every crash, that driver (or its hardware) is the suspect. If every crash blames a different driver, suspect RAM or an overclock instead.
 
 ### Catch a crash in the act
 
-Random crash while gaming? Click **Record** on the **Hardware** page before you play. The app saves every reading once a second to your **Documents** folder. After a crash, open the newest `IsItCooked-sensors-*.csv` in Excel and look at the last rows: they show temperatures, clocks and power right before it happened.
+Random crash while gaming? Click **Record** on the **Hardware** page before you play. The app saves every reading once a second to your **Documents** folder until you click **● Stop recording**. After a crash, open the newest `IsItCooked-sensors-*.csv` in Excel and look at the last rows: they show temperatures, clocks and power right before it happened.
 
 ### Stability testing like a pro
 
@@ -178,7 +197,7 @@ The **Drives** tab of **Stability tests** writes test data, reads it back and ch
 
 The **Games** page finds CS2 through Steam, in any of your Steam libraries. It never touches the game while it runs: no injection, no overlay, nothing in its memory.
 
-**Crashes** lists CS2's crashes in the time range you picked, newest first, each with its likely cause. The app works it out from where the game crashed and from GPU and hardware errors around the same time:
+**Crashes** lists CS2's crashes in your time range, newest first, each with its likely cause. The app works it out from where the game crashed and from GPU and hardware errors around the same time:
 
 - **GPU driver**: it crashed in the graphics driver, or the driver reset the GPU. Update the driver, and if that doesn't help, remove it with DDU and install it again.
 - **Unstable RAM**: a hardware error (WHEA) at the same time, or a memory test that failed. Turn off EXPO/XMP and any overclock, then run the memory test.
@@ -188,9 +207,9 @@ The **Games** page finds CS2 through Steam, in any of your Steam libraries. It n
 
 Click a crash to see what it crashed in and its dump files.
 
-**Checklist** shows how Windows is set up for playing: Game Mode, hardware-accelerated GPU scheduling, the power plan, and which overlays and RGB or monitoring tools are running. Keep the page open while you play and **Hottest in game** shows the highest CPU and GPU temperatures. **Memory test** shows the last memory test's result. Each **Settings** button opens the matching page of Windows Settings: the app only reads, and you make any change yourself.
+**Checklist** shows how Windows is set up for playing: Game Mode, hardware-accelerated GPU scheduling, the power plan, and which overlays and RGB or monitoring tools are running. Keep the page open while you play and **Hottest in game** shows the highest CPU and GPU temperatures. **Memory test** shows the last memory test's result, and **Open** takes you there. Each **Settings** button opens the matching page of Windows Settings: the app only reads, and you make any change yourself.
 
-**Autoexec** writes a few well-known settings to CS2's `autoexec.cfg`: FPS limit, menu FPS limit, FPS counter, max ping, sensitivity, scope sensitivity and volume. Every command is in Valve's current CS2 list, with the game's own limits, and there are no "FPS boost" tricks. Leave a field blank to keep the game's own setting. The box below the form shows exactly what **Save** will write. Before it writes, the app copies the old file to `autoexec.cfg.<date>-<time>.bak` in the same folder, and **Restore** puts any backup back. CS2 runs `autoexec.cfg` when it starts. To make sure it does, copy `+exec autoexec` into Steam: right-click CS2, **Properties**, **Launch options**.
+**Autoexec** writes a few well-known settings to CS2's `autoexec.cfg`: FPS limit, menu FPS limit, FPS counter, max ping, sensitivity, scope sensitivity and volume. Every command is in Valve's current CS2 list, with the game's own limits, and there are no "FPS boost" tricks. Leave a field blank (**Unchanged**) to keep the game's own setting. The box below the form shows exactly what **Save** will write. Before it writes, the app copies the old file to a backup in the same folder, and **Restore** puts any backup back. CS2 runs `autoexec.cfg` when it starts. To make sure it does, click **Copy** and paste `+exec autoexec` into Steam: right-click CS2, **Properties**, **Launch options**.
 
 ---
 
@@ -203,41 +222,19 @@ Click a crash to see what it crashed in and its dump files.
 | Switch | What it does |
 |---|---|
 | `/silent` | Install without the wizard (desktop and Start-menu shortcuts included) |
-| `/dir:"D:\Apps"` | Install somewhere else (a `IsItCooked` folder is created inside) |
+| `/dir:"D:\Apps"` | Install somewhere else (an `IsItCooked` folder is created inside) |
 | `/driver` | With `/silent`: also download and install the sensor driver |
 | `/log:"C:\path\setup.log"` | Write what setup did to a file |
 
-To uninstall silently: `"%LocalAppData%\Programs\IsItCooked\Uninstall.exe" /uninstall /silent`.
+By default it installs to `%LocalAppData%\Programs\IsItCooked`, just for you. To uninstall silently: `"%LocalAppData%\Programs\IsItCooked\Uninstall.exe" /uninstall /silent`.
 
 ### Where things go
 
-| What | Where |
-|---|---|
-| The app | `%LocalAppData%\Programs\IsItCooked` (installed just for you) |
-| Reports and sensor recordings | your **Documents** folder |
-| The downloaded sensor-driver installer | `%TEMP%\IsItCooked` |
-| Downloaded updates | `%TEMP%\IsItCooked\update` (cleaned up after updating) |
-| Settings (update check, theme, time range) and the GPU driver and BIOS versions the app has seen, with dates | `HKEY_CURRENT_USER\Software\IsItCooked` (the uninstaller removes it) |
-| Uninstall entry | *Settings > Apps* (per-user, nothing system-wide) |
-| CS2's `autoexec.cfg` and its backups (only after you click **Save** or **Restore**) | CS2's `game\csgo\cfg` folder |
-
-The app never changes Windows settings, and it has no telemetry. It only goes online to check for updates (you can turn that off under **Settings**) and to download what you click for: an update or the sensor driver.
+Reports and sensor recordings go to your **Documents** folder. Every file and setting the app writes, and when, is listed in [SECURITY.md](../SECURITY.md#what-it-writes).
 
 ### Command line
 
-When you build from source, `dist\cli\IsItCookedCli.exe` runs everything without a window. It's useful for scripts and testing:
-
-```powershell
-IsItCookedCli.exe --report              # inventory + findings
-IsItCookedCli.exe --events 90           # crash-related events from the last 90 days
-IsItCookedCli.exe --dump                # analyse every file in C:\Windows\Minidump
-IsItCookedCli.exe --hw                  # every sensor reading
-IsItCookedCli.exe --cpu 600 --cycle 60  # 10-minute core-cycler test, 60 s per core
-IsItCookedCli.exe --mem 16384 --passes 5
-IsItCookedCli.exe --disk D: --size 4096
-```
-
-Exit code `0` means pass and `2` means errors were found.
+When you build from source, `dist\cli\IsItCookedCli.exe` runs the scans and tests without a window, for scripts and testing. Its switches are in [CONTRIBUTING.md](../CONTRIBUTING.md#command-line).
 
 ### Build it and change it
 

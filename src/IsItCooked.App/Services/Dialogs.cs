@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 
 namespace IsItCooked.Services
@@ -13,13 +14,16 @@ namespace IsItCooked.Services
     {
         static Wpf.Ui.Controls.MessageBox Box(string title, string text)
         {
-            return new Wpf.Ui.Controls.MessageBox
+            var box = new Wpf.Ui.Controls.MessageBox
             {
                 Title = title,
                 Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 },
                 Owner = Application.Current == null ? null : Application.Current.MainWindow,
                 ShowInTaskbar = false,
             };
+            // Screen readers announce the dialog by its title ("Save autoexec.cfg?"), not by the whole message.
+            AutomationProperties.SetName(box, title);
+            return box;
         }
 
         /// <summary>True when the user picks <paramref name="yes"/>.</summary>

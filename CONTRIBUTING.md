@@ -4,7 +4,7 @@ Thanks for wanting to help! You don't need to be a programmer: some of the most 
 
 ## Ways to help
 
-- **Report a bug.** Open an [issue](../../issues/new/choose) with the bug template. A report from *Overview → Save full report* helps a lot. Read it first and remove anything you consider private.
+- **Report a bug.** Open an [issue](../../issues/new/choose) with the bug template. A report from *Overview → Save report* helps a lot. Read it first and remove anything you consider private.
 - **Test on your hardware.** Different CPUs, GPUs, motherboards and fan controllers expose different sensors. "Here's what my Intel/AMD/whatever PC shows" issues are gold.
 - **Improve the words.** Findings, tips and the tutorial should make sense to someone who has never opened a PC. Clearer wording is a great first pull request.
 - **Write code.** Pick an issue labelled `good first issue` or `help wanted`, or suggest your own idea first.
@@ -13,7 +13,7 @@ For anything bigger than a small fix, **open an issue to discuss it before you s
 
 ## Set up (5 minutes)
 
-You need **Windows 10 or 11 (64-bit)**, **PowerShell**, **Git** and the free **.NET 10 SDK** (`winget install Microsoft.DotNet.SDK.10`). Visual Studio is optional.
+You need **Windows 10 or 11 (64-bit)**, **PowerShell**, **Git** and the free **.NET 10 SDK**, 10.0.404 or later (`winget install Microsoft.DotNet.SDK.10`). Visual Studio is optional.
 
 ```powershell
 git clone https://github.com/<your-username>/is-it-cooked.git   # your fork of github.com/vaups/is-it-cooked
@@ -30,22 +30,30 @@ Any editor works. Visual Studio, VS Code with the C# Dev Kit, and Rider can all 
 
 | Path | What's in it |
 |---|---|
-| `src/IsItCooked.Core/` | The engine, with no window. Everything below lives here and has unit tests where it can. |
-| `…Core/Findings/` | The rules behind the Overview cards and **What we found** |
-| `…Core/Recommendations/` | The steps and buttons for each finding (`Advice.cs`), and `LinkTable.cs`, the one reviewed list of every web page the app can open |
-| `…Core/Bios/` | The BIOS & drivers page: what the PC is, whether a BIOS update is worth it, and how to find the maker's BIOS page |
-| `…Core/Performance/` | The GPU quick checks: screens on the motherboard, PCIe slot width, battery and power limit |
-| `…Core/Games/` | The Games page, one profile per game (CS2 for now): finds it through Steam, its crashes and their likely cause, the checklist, and the autoexec builder with its list of checked commands |
-| `…Core/Events/` | Reads Windows event logs and error reports for crashes |
-| `…Core/Crashes/` | Crash dump parser and stop-code explanations |
+| `src/IsItCooked.Core/` | The engine, with no window. Unit-tested where it can be. |
+| `…Core/Bios/` | The BIOS & drivers page: what the PC is, whether a BIOS update is worth it, and the maker's BIOS page |
 | `…Core/Changes/` | Dates GPU driver, BIOS and Windows updates (setup logs, registry, first-seen notes) and spots crashes that stopped or started after one |
+| `…Core/Crashes/` | Crash dump parser and stop-code explanations |
+| `…Core/Drivers/` | `PawnIo.cs`: downloads and signature-checks the optional sensor driver |
+| `…Core/Events/` | Reads Windows event logs and error reports, and builds the crash list and timeline |
+| `…Core/Findings/` | The rules behind the Overview cards and **What we found** |
+| `…Core/Games/` | The Games page, one profile per game (CS2 for now): finds it through Steam, its crashes and their likely cause, the checklist, and the autoexec builder with its list of checked commands |
+| `…Core/Hardware/` | Inventory and sensors (LibreHardwareMonitor → HWiNFO → Windows/NVML fallbacks), graph history and **Record** |
 | `…Core/Health/` | The verdict, the cards and `TimeRange`, the time range the Overview, Crashes & errors and the report share |
-| `…Core/Hardware/` | Inventory and sensor readings: LibreHardwareMonitor → HWiNFO → Windows/NVML fallbacks |
+| `…Core/Performance/` | The GPU quick checks: screens on the motherboard, PCIe slot width, battery and power limit |
+| `…Core/Platform/` | `Native.cs`: Windows and NVML calls |
+| `…Core/Recommendations/` | The steps and buttons for each finding (`Advice.cs`), who made each part (`Vendors.cs`), and `LinkTable.cs`, the reviewed list of web pages findings can open |
+| `…Core/Reports/` | `HealthReport.cs`: the text from **Save report** |
+| `…Core/Settings/` | `AppSettings.cs`: theme and time range |
 | `…Core/StressTests/` | The CPU, memory and drive tests |
-| `…Core/Drivers/PawnIo.cs` | Downloads and signature-checks the optional sensor driver |
-| `…Core/Updates/Updater.cs` | Update check and checksum-verified download and install |
+| `…Core/Updates/` | `Updater.cs`: update check and checksum-verified download and install |
+| `…Core/AppInfo.cs` | The app's name, version, GitHub and Ko-fi links |
 | `…Core/CommandLine.cs` | The command-line mode |
-| `src/IsItCooked.App/` | The window (WPF, with the WPF UI library). `Components/` holds the building blocks (cards, tiles, graph, crash timeline, range picker, update banner, styles), `Pages/` the pages and tabs built from them, `Services/` what runs in the background (scans, sensors, tests, updates, theme). `Program.cs` starts it and loads the libraries embedded in the exe. |
+| `…Core/PageIds.cs` | Page and tab names for `ISITCOOKED_PAGE` |
+| `src/IsItCooked.App/` | The window (WPF, with the WPF UI library). `Program.cs` starts it and loads the libraries embedded in the exe (see `Directory.Build.targets`). `MainWindow` holds the sidebar. |
+| `…App/Components/` | Building blocks: cards, tiles, finding list, live graph, crash timeline, range picker, update banner, styles |
+| `…App/Pages/` | The pages and their tabs |
+| `…App/Services/` | What runs in the background: scans and shared state (`AppState.cs`), sensors, tests, updates, theme, the sensor-driver install, dialogs and links |
 | `src/IsItCooked.Cli/` | `IsItCookedCli.exe`, a command-line build for testing |
 | `src/IsItCooked.Setup/` | The installer wizard, and the uninstaller in `Uninstall/` |
 | `tests/IsItCooked.Core.Tests/` | Unit tests (MSTest) |
@@ -55,7 +63,7 @@ Any editor works. Visual Studio, VS Code with the C# Dev Kit, and Rider can all 
 ## Code rules
 
 1. **.NET Framework 4.8, modern C#.** The app runs on the .NET Framework 4.8 that every Windows 10 and 11 PC already has, so nobody has to install a runtime. Current C# features are fine, but only APIs that exist in .NET Framework 4.8. New source files start with `// SPDX-License-Identifier: GPL-3.0-or-later`. A new library needs a GPL-3.0-compatible license (MIT, BSD, Apache-2.0 or MPL-2.0) and an entry in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); ask in an issue first.
-2. **Never change the user's system on your own, and never send anything about it.** Explain the fix and let the user apply it. The only allowed network access is the update check in `Updater.cs` (it downloads only when the user clicks **Update now**) and the user-requested PawnIO download in `PawnIo.cs`. Web pages open in the browser, only on click, and only from `LinkTable.cs`: official vendor pages, no tracking parameters, each with the date someone last opened it.
+2. **Never change the user's system on your own, and never send anything about it.** Explain the fix and let the user apply it. The only network access is the update check in `Updater.cs` (it downloads only when the user clicks **Update now**) and the user-requested PawnIO download in `PawnIo.cs`. Web pages open in the browser only on click. Links in findings, the checklist and the BIOS page come from `LinkTable.cs`: official vendor pages, no tracking parameters, each with the date someone last opened it. The app's own GitHub and Ko-fi links are in `AppInfo.cs`. Anything new the app writes, downloads or opens goes in [SECURITY.md](SECURITY.md#what-the-app-does-and-doesnt-do) too.
 3. **Fail gracefully.** No admin rights, no NVIDIA GPU, no sensor driver, an old Windows build: the app must keep working and say what's missing, never crash.
 4. **Plain English in the UI.** Short sentences and no jargon without an explanation. Write "the GPU driver crashed", not "nvlddmkm raised 0xC0000005".
 5. **Fewest words possible.** Every word on screen has to earn its place:
@@ -81,15 +89,47 @@ Any editor works. Visual Studio, VS Code with the C# Dev Kit, and Rider can all 
 .\dist\cli\IsItCookedCli.exe --report               # findings (run as admin for full data)
 ```
 
-Then open the pages you changed. Some handy test switches:
+`build.ps1` options:
 
-- `ISITCOOKED_PAGE=<page>` (environment variable) opens a page directly: `overview`, `crashes`, `hardware/cpu`, `hardware/gpu`, `hardware/memory`, `hardware/storage`, `hardware/power`, `hardware/fans`, `tests/cpu`, `tests/memory`, `tests/drive`, `settings`, `about`, `drivers`, `games/crashes`, `games/checklist` or `games/autoexec`. The numbers from 1.x still work (0 Overview, 1 Crashes, 2-7 the hardware tabs, 8-10 the tests, 11 About).
+| Option | What it does |
+|---|---|
+| `-Version 2.0.1` | Builds a copy with another version number (for update tests) |
+| `-SkipTests` | Skips the unit tests |
+| `-CliOnly` | Builds only `dist\cli` |
+| `-CheckLinks` | Opens every web link the app can show (the BIOS pages filled with real models) and reports broken ones. It goes online, so it isn't part of the normal build. |
+
+### Command line
+
+`IsItCookedCli.exe` (and `IsItCooked.exe` started with any of these) runs without a window:
+
+| Switch | What it does |
+|---|---|
+| `--report` | Inventory and findings with their steps, from the last 365 days |
+| `--events [days]` | Crash-related events (default 90 days) |
+| `--dump [file]` | Reads one crash dump, or every file in `C:\Windows\Minidump` |
+| `--drives` | Each drive's space, health and whether apps can write to it |
+| `--sensors` | Readings without LibreHardwareMonitor: Windows, NVML and HWiNFO |
+| `--hw` | Every sensor reading |
+| `--cpu <sec> [--cycle <secPerCore>]` | CPU test, all cores or one core at a time |
+| `--mem <MB> [--passes N]` | Memory test |
+| `--disk <X:> [--size MB]` | Drive test |
+| `--update-check` | What the update check finds |
+| `--update-download` | Also downloads and verifies the update, but never runs it |
+| `--get-pawnio [folder]` | Downloads and signature-checks PawnIO's installer, but never runs it |
+
+Exit code `0` means pass or done, `2` errors found, `1` an unknown switch (it prints the list).
+
+### Test switches
+
+Open the pages you changed. These help:
+
+- `ISITCOOKED_PAGE=<page>` (environment variable) opens a page directly: `overview`, `crashes`, `hardware/cpu`, `hardware/gpu`, `hardware/memory`, `hardware/storage`, `hardware/power`, `hardware/fans`, `tests/cpu`, `tests/memory`, `tests/drive`, `settings`, `about`, `drivers`, `games/crashes`, `games/checklist` or `games/autoexec`. `hardware`, `tests` and `games` open the first tab. The numbers from 1.x still work (0 Overview, 1 Crashes, 2-7 the hardware tabs, 8-10 the tests, 11 About).
 - `ISITCOOKED_STEAM_ROOT=<folder>` makes the Games page use that folder as Steam instead of the real one. Put `steamapps\libraryfolders.vdf` and `steamapps\appmanifest_730.acf` in it (see `FakeSteam` in `GamesTests.cs`) to try the autoexec builder **without touching your real CS2 files**. Always use it when testing Save or Restore.
-- `IsItCooked-Setup.exe /test:<folder> /dir:<folder>\inst` runs the real installer but puts shortcuts in `<folder>`, skips the *Settings > Apps* entry and the driver. Remove it again with `Uninstall.exe /uninstall /silent /test:<folder>`.
+- `ISITCOOKED_UPDATE_FEED=file:///C:/path/feed.json` makes the update check read a local file shaped like GitHub's [latest-release answer](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) instead of asking GitHub. Each asset needs `name`, `browser_download_url` and `digest` (`sha256:<hex>`). Only `file:` URLs work, for the feed and its downloads. To see the banner, build a copy with a lower `-Version` and point it at a feed for your current build.
+- `IsItCooked-Setup.exe /test:<folder> /dir:<folder>\inst` runs the real installer but puts shortcuts in `<folder>`, skips the *Settings > Apps* entry and the driver. Remove it again with `Uninstall.exe /uninstall /silent /test:<folder>`. `/nodriver` hides the driver option.
+- `ISITCOOKED_SETUP_PAGE=<0-3>` opens the installer wizard at that page (for screenshots).
+- `ISITCOOKED_READ_PC=1` lets the `ReadThisPc` test print what the GPU quick checks see on this PC: `dotnet test tests\IsItCooked.Core.Tests --filter "Name=ReadThisPc" --logger "console;verbosity=detailed"`.
 - To try Limited mode on an admin account: `$env:__COMPAT_LAYER='RunAsInvoker'; .\dist\IsItCooked.exe`.
-- `ISITCOOKED_UPDATE_FEED=file:///C:/path/feed.json` makes the update check read a local file shaped like GitHub's [latest-release answer](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) instead of asking GitHub. Each asset needs `name`, `browser_download_url` and `digest` (`sha256:<hex>`). Only `file:` URLs work, for the feed and its downloads. To see the banner, build a copy with a lower version number and point it at a feed for your current build.
-- `IsItCookedCli.exe --update-check` shows what the update check finds. `--update-download` also downloads and verifies the file, but never runs it.
-- `.\build.ps1 -CheckLinks` opens every web link the app can show (the BIOS pages filled with real models) and reports any that are broken. It goes online, so it isn't part of the normal build.
 
 If you can, test both **as administrator** and **without**.
 
@@ -107,7 +147,7 @@ By contributing, you agree that your contribution is released under the project'
 
 1. Update `IsItCookedVersion` in `Directory.Build.props`. It sets the version of every exe and manifest.
 2. Commit, then tag and push: `git tag v2.0.0` and `git push origin v2.0.0`. The tag must match the version from step 1. The release job refuses to publish otherwise, because the app compares the two to decide whether an update is newer. A tag like `v2.0.0-beta.1` is published as a pre-release of 2.0.0, for testers.
-3. GitHub Actions builds everything and publishes a release with the installer, the portable exe and the share zip.
+3. GitHub Actions builds and tests it, checks that both exes carry the tag's version, and publishes a release with the installer, the portable exe and the share zip. Its notes are generated from the commits: edit them on the release page. (Every push to `main` and every pull request runs the same build and tests; only a `v*` tag publishes.)
 4. Everyone gets it in the app: the next time they open it, a banner offers the update. The app finds the files by name, so keep them called `IsItCooked-Setup.exe` and `IsItCooked.exe`. Drafts and pre-releases are never offered.
 
 ## Questions?

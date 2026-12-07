@@ -6,11 +6,13 @@ Source code, updates and help: https://github.com/vaups/is-it-cooked
 Like it? Buy me a coffee: https://ko-fi.com/vaups
 
 What it does
-- Explains crashes and blue screens in plain English
+- Explains crashes and blue screens in plain English, with a timeline
 - Shows live temperatures, power, clock speeds and fan speeds
 - Checks your drives' health and remaining life
 - Runs CPU, memory and drive stability tests
-- Gives your PC a verdict: not cooked, getting toasty, or cooked (with what to do about it)
+- Shows your BIOS and driver versions, with a link to your board's BIOS downloads
+- Counter-Strike 2: crash help, a performance checklist and an autoexec builder
+- Gives your PC a verdict: not cooked, getting toasty, or cooked, with steps to fix each problem
 
 How to install
 1. Run IsItCooked-Setup.exe.
@@ -27,8 +29,10 @@ Tips
 - Save your work before running the stability tests - an unstable PC can crash during them.
 - When a new version is out, the app tells you. Click "Update now" to get it.
 
-Open-source parts it uses
+Open-source parts it uses (full list in THIRD-PARTY-NOTICES.txt)
 - Sensor library: LibreHardwareMonitorLib (MPL-2.0)
   https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+- Window and controls: WPF UI (MIT)
+  https://github.com/lepoco/wpfui
 - Optional sensor driver: PawnIO (downloaded from its official page only if you tick it)
   https://pawnio.eu  -  https://github.com/namazso/PawnIO
