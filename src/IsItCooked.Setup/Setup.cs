@@ -232,7 +232,7 @@ namespace IsItCooked.Setup
         {
             dir = dir.TrimEnd('\\');
             bool ours = File.Exists(Path.Combine(dir, "IsItCooked.exe")) || File.Exists(Path.Combine(dir, "Uninstall.exe"));
-            if (!silent && MessageBox.Show("Remove the app from this PC?\n\nYour saved reports and sensor logs in Documents are kept.", "Uninstall Is It Cooked?",
+            if (!silent && MessageBox.Show("Remove the app and its GPU checks from this PC?\n\nYour saved reports and sensor logs in Documents are kept.", "Uninstall Is It Cooked?",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             Close(Running(dir));
             var o = new Options { TestDir = testDir };
@@ -243,6 +243,7 @@ namespace IsItCooked.Setup
                 try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false); } catch { }
                 try { Registry.CurrentUser.DeleteSubKeyTree(SettingsKey, false); } catch { }
             }
+            RemoveData(DataDir(testDir));
             try { File.Delete(Path.Combine(Path.GetTempPath(), "IsItCooked", "PawnIO_setup.exe")); } catch { }
             try { Directory.Delete(Path.Combine(Path.GetTempPath(), "IsItCooked", "update"), true); } catch { }
             if (ours)
@@ -255,6 +256,23 @@ namespace IsItCooked.Setup
             if (!silent)
                 MessageBox.Show("Is It Cooked? was removed.\n\nIf you installed the PawnIO sensor driver, it stays installed (other monitoring apps can use it). " +
                     "You can remove it from Settings > Apps > Installed apps.", "Uninstall Is It Cooked?", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        /// <summary>
+        /// The app's data folder: %LOCALAPPDATA%\IsItCooked (never %LOCALAPPDATA%\Programs\IsItCooked, the app itself). A test
+        /// uninstall (/test:) uses &lt;test folder&gt;\IsItCooked instead, so the real one is left alone.
+        /// </summary>
+        public static string DataDir(string testDir)
+        {
+            return testDir != null ? Path.Combine(testDir, "IsItCooked")
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IsItCooked");
+        }
+
+        /// <summary>Deletes the saved GPU checks, then the data folder if nothing else is in it.</summary>
+        static void RemoveData(string data)
+        {
+            try { Directory.Delete(Path.Combine(data, "GpuChecks"), true); } catch { }
+            try { Directory.Delete(data, false); } catch { }
         }
     }
 

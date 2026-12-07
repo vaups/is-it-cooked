@@ -92,6 +92,7 @@ namespace IsItCooked
         [DllImport(DLL)] static extern int nvmlDeviceGetPowerUsage(IntPtr dev, out uint mw);
         [DllImport(DLL)] static extern int nvmlDeviceGetEnforcedPowerLimit(IntPtr dev, out uint mw);
         [DllImport(DLL)] static extern int nvmlDeviceGetClockInfo(IntPtr dev, int type, out uint mhz);
+        [DllImport(DLL)] static extern int nvmlDeviceGetMaxClockInfo(IntPtr dev, int type, out uint mhz);
         [StructLayout(LayoutKind.Sequential)] struct Util { public uint gpu; public uint mem; }
         [DllImport(DLL)] static extern int nvmlDeviceGetUtilizationRates(IntPtr dev, out Util u);
         [DllImport(DLL)] static extern int nvmlDeviceGetFanSpeed(IntPtr dev, out uint pct);
@@ -163,6 +164,17 @@ namespace IsItCooked
         }
 
         static void Try(Action a) { try { a(); } catch { } }
+
+        /// <summary>
+        /// The highest graphics clock NVML allows, in MHz, or null. Information only: it is far above what cards reach
+        /// (3,105 MHz on a 4080 SUPER that boosts to about 2,800). Read once per GPU check.
+        /// </summary>
+        public static double? MaxGraphicsClockMhz()
+        {
+            if (!Available) return null;
+            try { uint v; return nvmlDeviceGetMaxClockInfo(dev, 0, out v) == 0 && v > 0 ? v : (double?)null; }   // 0 = NVML_CLOCK_GRAPHICS
+            catch { return null; }
+        }
 
         /// <summary>NVML's clock limit reasons, in the words the GPU tab uses. Each also gets a 0/1 column in the CSV recording.</summary>
         public static readonly KeyValuePair<ulong, string>[] LimitReasons =

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace IsItCooked.Services
 {
@@ -26,14 +28,45 @@ namespace IsItCooked.Services
             return box;
         }
 
-        /// <summary>True when the user picks <paramref name="yes"/>.</summary>
-        public static async Task<bool> Confirm(string title, string text, string yes, string no)
+        /// <summary>
+        /// True when the user picks <paramref name="yes"/>. With <paramref name="safe"/>, <paramref name="no"/> has the focus and
+        /// Enter: for deleting, so a stray key press never confirms.
+        /// </summary>
+        public static async Task<bool> Confirm(string title, string text, string yes, string no, bool safe = false)
         {
             var box = Box(title, text);
             box.PrimaryButtonText = yes;
             box.CloseButtonText = no;
+            if (safe) box.Loaded += (s, e) => MakeDefault(box, no, yes);
             var result = await box.ShowDialogAsync(true, CancellationToken.None);
             return result == Wpf.Ui.Controls.MessageBoxResult.Primary;
+        }
+
+        /// <summary>Gives the button labelled <paramref name="label"/> the focus and Enter, and takes Enter from <paramref name="other"/>.</summary>
+        static void MakeDefault(DependencyObject root, string label, string other)
+        {
+            Button chosen = null;
+            foreach (var b in Buttons(root))
+            {
+                string content = b.Content as string;
+                if (content == other) b.IsDefault = false;
+                else if (content == label) chosen = b;
+            }
+            if (chosen == null) return;
+            chosen.IsDefault = true;
+            chosen.Focus();
+        }
+
+        static IEnumerable<Button> Buttons(DependencyObject parent)
+        {
+            int n = VisualTreeHelper.GetChildrenCount(parent);
+            for (int i = 0; i < n; i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                var b = child as Button;
+                if (b != null) yield return b;
+                foreach (var inner in Buttons(child)) yield return inner;
+            }
         }
 
         public static async Task Inform(string title, string text)

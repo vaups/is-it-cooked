@@ -17,11 +17,14 @@ namespace IsItCooked.Components
             InitializeComponent();
             Plot.CurrentChanged += b => ShowReadout(b);
             Plot.Activated += b => Activated?.Invoke(b);
+            Plot.CheckActivated += c => CheckActivated?.Invoke(c);
             ShowReadout(null);
         }
 
         /// <summary>A bar was clicked, or Enter pressed on it.</summary>
         public event Action<TimelineBucket> Activated;
+        /// <summary>A GPU check's marker was clicked, or G pressed on its column.</summary>
+        public event Action<GpuCheckMarker> CheckActivated;
 
         bool compact;
         /// <summary>A shorter chart and a one-line readout, for pages where the list below needs the room (Crashes &amp; errors).</summary>
@@ -48,7 +51,8 @@ namespace IsItCooked.Components
             Plot.Show(timeline, at);
             // Screen readers only: how to use the keys. Click a bar (or Enter) to see its events.
             AutomationProperties.SetHelpText(Plot, timeline == null ? "" :
-                (timeline.Summary(at) + " Left and Right arrows pick a " + timeline.UnitName + ", Ctrl+arrows jump to the next one with crashes, Enter shows them.").TrimStart());
+                (timeline.Summary(at) + " Left and Right arrows pick a " + timeline.UnitName + ", Ctrl+arrows jump to the next one with crashes, Enter shows them." +
+                 (timeline.Checks.Count > 0 ? " G opens its GPU check." : "")).TrimStart());
         }
 
         void ShowReadout(TimelineBucket b)

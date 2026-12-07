@@ -87,6 +87,37 @@ namespace IsItCooked.Tests
         }
 
         [TestMethod]
+        public void GpuChecksAreMarkersInsideTheRange()
+        {
+            var checks = new List<GpuCheckMarker>
+            {
+                new GpuCheckMarker { Time = new DateTime(2026, 12, 1, 19, 2, 11), Path = "dec1.csv", Title = "Full speed" },
+                new GpuCheckMarker { Time = new DateTime(2026, 11, 20, 21, 0, 0), Path = "nov20.csv", Title = "Heat-limited 34% of the time", Level = 2 },
+                new GpuCheckMarker { Time = new DateTime(2026, 10, 1), Path = "old.csv", Title = "Full speed" },   // before the range
+                new GpuCheckMarker { Time = Now.AddHours(2), Path = "later.csv", Title = "Full speed" },           // after now
+                null,
+            };
+            var changes = new List<SystemChange> { Driver(new DateTime(2026, 11, 20, 18, 4, 0), "NVIDIA driver 581.80") };
+            var t = CrashTimeline.Build(new[] { Row(new DateTime(2026, 12, 1, 9, 0, 0)) }, changes, checks, TimeRange.Month.Cutoff(Now), Now);
+
+            CollectionAssert.AreEqual(new[] { "nov20.csv", "dec1.csv" }, t.Checks.Select(c => c.Path).ToList(), "inside the range, oldest first");
+            Assert.AreEqual(2, t.Buckets.Sum(b => b.Checks.Count));
+            Assert.AreEqual(1, t.Changes.Count, "a check is not a change, so never a \"since\" range");
+            Assert.AreEqual(1, t.Total, "nor a crash");
+            Assert.AreEqual("Dec 1: 1 crash. GPU check: Full speed.", t.Buckets.Single(b => b.Start == new DateTime(2026, 12, 1)).Describe(Now));
+            Assert.AreEqual("Nov 20: none. NVIDIA driver 581.80 installed. GPU check: Heat-limited 34% of the time.",
+                t.Buckets.Single(b => b.Start == new DateTime(2026, 11, 20)).Describe(Now), "in the order they happened");
+
+            var hours = CrashTimeline.Build(null, null, new[] { new GpuCheckMarker { Time = new DateTime(2026, 12, 6, 9, 30, 0), Path = "x.csv" } }, TimeRange.Day.Cutoff(Now), Now);
+            var nine = hours.Buckets.Single(b => b.Checks.Count == 1);
+            Assert.AreEqual("Dec 6, 09:00", nine.Label);
+            Assert.AreEqual("Dec 6, 09:00: none. GPU check.", nine.Describe(Now), "a check without a verdict yet");
+
+            Assert.AreEqual(0, CrashTimeline.Build(null, changes, TimeRange.Month.Cutoff(Now), Now).Checks.Count, "the overload without checks places none");
+            Assert.AreEqual(0, CrashTimeline.Build(null, null, null, TimeRange.Month.Cutoff(Now), Now).Checks.Count);
+        }
+
+        [TestMethod]
         public void TheHiddenNoteCountsOnlyOlderEvents()
         {
             var events = new List<CrashEvent> { Ev(Now.AddDays(-200)), Ev(Now.AddDays(-190), "App crash"), Ev(Now.AddDays(-185), "Info", 0), Ev(Now.AddDays(-3)) };

@@ -21,6 +21,12 @@
         <c:FindingList x:Name="FindingsList" />
       </Border>
 
+      <!-- GPU tab: the last GPU check ("Last GPU check: Full speed · Dec 6"), or how to run one. Opens Tests > GPU. -->
+      <StackPanel x:Name="GpuCheckRow" Orientation="Horizontal" Margin="0,8,12,4" Visibility="Collapsed">
+        <ui:SymbolIcon x:Name="GpuCheckIcon" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center" />
+        <TextBlock x:Name="GpuCheckText" FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </StackPanel>
+
       <WrapPanel x:Name="Tiles" Margin="0,8,0,0" />
 
       <Border Style="{StaticResource Panel}" Margin="0,4,12,0">

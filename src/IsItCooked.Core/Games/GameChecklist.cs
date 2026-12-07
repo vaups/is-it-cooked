@@ -220,7 +220,7 @@ namespace IsItCooked
 
         public static CheckRow Temps(PlayTemps t)
         {
-            var row = Row(TempsId, "Hottest in game", null);
+            var row = Row(TempsId, "Hottest in game", FindingAction.Page("GPU check", PageIds.GpuCheck));
             t = t ?? PlayTemps.None;
             if (!t.Seen) { row.Level = Levels.Unknown; row.Status = "Waiting"; row.Tip = "Keep this page open while you play."; return row; }
             if (!t.Cpu.HasValue && !t.Gpu.HasValue) { row.Level = Levels.Unknown; row.Status = "No data"; row.Tip = "No temperature sensors"; return row; }
@@ -229,7 +229,7 @@ namespace IsItCooked
             var parts = new List<string>();
             if (t.Cpu.HasValue) { double c = Math.Round(t.Cpu.Value); parts.Add("CPU " + Degrees(c)); level = Math.Max(level, TempLevel(c, CpuWarm, CpuHot)); }
             if (t.Gpu.HasValue) { double c = Math.Round(t.Gpu.Value); parts.Add("GPU " + Degrees(c)); level = Math.Max(level, TempLevel(c, GpuWarm, GpuHot)); }
-            return Known(row, level, string.Join(" · ", parts), "Highest while the game ran, since the app opened");
+            return Known(row, level, string.Join(" · ", parts), "Highest while the game ran, since the app opened. Run a GPU check while you play.");
         }
 
         /// <summary>0 below warm, 2 from warm, 3 from hot: the Overview's rule.</summary>

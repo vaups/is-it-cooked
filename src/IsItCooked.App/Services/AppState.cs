@@ -21,6 +21,8 @@ namespace IsItCooked.Services
         AppState()
         {
             try { IsAdmin = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator); } catch { }
+            // A check saved on any page joins the list, the findings and the timeline.
+            Sensors.GpuCheckFinished += (r, path) => { if (path != null) ReloadGpuChecks(); };
         }
 
         public bool IsAdmin { get; }
@@ -100,22 +102,59 @@ namespace IsItCooked.Services
         /// <summary>Someone asked to see this check, by its file (a click on its marker on the crash timeline).</summary>
         public event Action<string> OpenGpuCheckRequested;
 
-        /// <summary>Reads the saved checks again in the background, then raises <see cref="GpuChecksChanged"/>.</summary>
-        public void ReloadGpuChecks()
+        /// <summary>Every saved check as a crash-timeline marker (its main verdict), newest first.</summary>
+        public List<GpuCheckMarker> GpuCheckMarkers { get; private set; } = new List<GpuCheckMarker>();
+
+        int gpuReload;
+        /// <summary>Markers already worked out, by <see cref="MarkerKey"/>: each file is read for its verdict once.</summary>
+        Dictionary<string, GpuCheckMarker> markerCache = new Dictionary<string, GpuCheckMarker>();
+
+        /// <summary>A check, the same across reloads: a pin or a note doesn't change it.</summary>
+        static string MarkerKey(GpuCheckInfo i) { return (i.Path ?? "") + "|" + i.Start.Ticks + "|" + i.End.Ticks; }
+
+        /// <summary>
+        /// Reads the saved checks again in the background, then raises <see cref="GpuChecksChanged"/>. Only the latest reload
+        /// counts: one that finishes after a newer one is dropped. <paramref name="message"/> goes in the status line once it's
+        /// done (pinned, deleted, or why not), so the reload doesn't wipe it.
+        /// </summary>
+        public void ReloadGpuChecks(string message = null)
         {
+            int token = ++gpuReload;
+            var known = markerCache;   // never changed once made: safe to read on the other thread
             List<GpuCheckInfo> list = null;
             GpuCheckResult latest = null;
-            Background("Reading GPU checks", () =>
+            var markers = new Dictionary<string, GpuCheckMarker>();
+            Background(null, () =>
             {
                 list = GpuCheckStore.List();
                 var newest = list.Count > 0 ? GpuCheckStore.Load(list[0].Path) : null;
                 latest = newest != null ? GpuCheck.Analyze(newest) : null;
+                foreach (var info in list)
+                {
+                    string key = MarkerKey(info);
+                    GpuCheckMarker m;
+                    if (!known.TryGetValue(key, out m))
+                    {
+                        GpuCheckResult r = latest;
+                        if (r == null || MarkerKey(r.Info) != key)
+                        {
+                            var file = GpuCheckStore.Load(info.Path);
+                            r = file != null ? GpuCheck.Analyze(file) : null;
+                        }
+                        m = GpuCheckMarker.From(r) ?? new GpuCheckMarker { Time = info.Start, Path = info.Path };
+                    }
+                    markers[key] = m;
+                }
             }, ok =>
             {
-                if (!ok) return;
+                if (message != null) Status = message;
+                if (!ok || token != gpuReload) return;
                 GpuChecks = list;
                 LatestGpuCheck = latest;
+                markerCache = markers;
+                GpuCheckMarkers = list.Select(i => markers[MarkerKey(i)]).ToList();
                 GpuChecksChanged?.Invoke();
+                if (inputs != null) Recompute();   // the latest check's warnings are findings
             });
         }
 
@@ -174,9 +213,13 @@ namespace IsItCooked.Services
             if (inputs != null)
             {
                 var now = DateTime.Now;
-                var x = inputs.WithRange(range.Cutoff(now));
+                var cutoff = range.Cutoff(now);
+                var x = inputs.WithRange(cutoff);
                 x.Now = now;
-                Findings = FindingRules.Evaluate(x);
+                var found = FindingRules.Evaluate(x);
+                // The latest GPU check's warnings, while it's inside the range. A newer check without them clears them.
+                found.AddRange(GpuCheck.Findings(LatestGpuCheck, cutoff));
+                Findings = found.OrderByDescending(f => f.Level).ToList();
             }
             ResultsChanged?.Invoke();
         }
@@ -192,10 +235,13 @@ namespace IsItCooked.Services
             });
         }
 
-        /// <summary>Runs <paramref name="work"/> on a background thread, then <paramref name="done"/>(succeeded) on the UI thread.</summary>
+        /// <summary>
+        /// Runs <paramref name="work"/> on a background thread, then <paramref name="done"/>(succeeded) on the UI thread.
+        /// <paramref name="what"/> shows in the status line meanwhile; null leaves the status line alone (quick reads).
+        /// </summary>
         public void Background(string what, Action work, Action<bool> done)
         {
-            Status = what + "...";
+            if (what != null) Status = what + "...";
             var t = new Thread(() =>
             {
                 string error = null;
@@ -203,12 +249,12 @@ namespace IsItCooked.Services
                 catch (Exception ex) { error = ex.Message; }
                 Ui(() =>
                 {
-                    Status = error == null ? "" : what + " failed: " + error;
+                    if (what != null) Status = error == null ? "" : what + " failed: " + error;
                     if (done != null) done(error == null);
                 });
             });
             t.IsBackground = true;
-            t.Name = what;
+            t.Name = what ?? "Background";
             t.Start();
         }
 

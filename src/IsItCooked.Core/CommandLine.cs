@@ -1,5 +1,6 @@
 ﻿// SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -92,10 +93,73 @@ namespace IsItCooked
                     var dt = new DiskTest { Log = log, Root = a[1].TrimEnd('\\') + "\\", SizeMB = Arg(a, "--size", 2048) };
                     dt.Run();
                     return dt.Errors == 0 ? 0 : 2;
+                case "--gpu-check":
+                    int minutes;
+                    if (a.Length < 2 || !int.TryParse(a[1], NumberStyles.None, CultureInfo.InvariantCulture, out minutes) || minutes < 1) goto default;
+                    return GpuCheckRun(Math.Min(minutes, GpuCheck.MaxSeconds / 60), log);
+                case "--gpu-checks":
+                    GpuChecksList();
+                    return 0;
                 default:
-                    Console.WriteLine("IsItCooked CLI: --report | --events [days] | --dump [file] | --drives | --sensors | --cpu <sec> [--cycle <secPerCore>] | --mem <MB> [--passes N] | --disk <X:> [--size MB] | --update-check | --update-download");
+                    Console.WriteLine("IsItCooked CLI: --report | --events [days] | --dump [file] | --drives | --sensors | --cpu <sec> [--cycle <secPerCore>] | --mem <MB> [--passes N] | --disk <X:> [--size MB] | --gpu-check <minutes> | --gpu-checks | --update-check | --update-download");
                     return 1;
             }
         }
+
+        /// <summary>Records a GPU check for this many minutes (play meanwhile), prints the result and saves it. 2 when it found a problem or was too short.</summary>
+        static int GpuCheckRun(int minutes, Action<string> log)
+        {
+            using (var hw = new HwMonitor())
+            {
+                log("GPU check: " + minutes.ToString(CultureInfo.InvariantCulture) + " min. Play now. Ctrl+C cancels.");
+                var check = GpuCheckRecorder.Start("", DateTime.Now);
+                var end = DateTime.Now.AddMinutes(minutes);
+                var nextLine = DateTime.Now.AddMinutes(1);
+                hw.Update();
+                while (!check.Done && DateTime.Now < end)
+                {
+                    Thread.Sleep(1000);
+                    var list = hw.Update();
+                    check.Add(list, HardwareSnapshot.From(list, null).MainGpu, DateTime.Now);
+                    if (DateTime.Now < nextLine) continue;
+                    nextLine = nextLine.AddMinutes(1);
+                    var p = check.Progress;
+                    log("Game time " + Clock(p.CountedSeconds) + (p.Load.HasValue ? "  GPU " + p.Load.Value.ToString("0", CultureInfo.InvariantCulture) + "%" : "") +
+                        (p.TempC.HasValue ? "  " + p.TempC.Value.ToString("0", CultureInfo.InvariantCulture) + " °C" : ""));
+                }
+                check.Stop(DateTime.Now);
+                if (check.TooShort) { log("Too short. Play for 5+ min."); return 2; }
+                var file = check.ToFile();
+                var r = GpuCheck.Analyze(file);
+                Console.WriteLine(GpuCheck.StatsLine(r.Stats));
+                foreach (var v in r.Verdicts)
+                {
+                    Console.WriteLine("[{0,-7}] {1}", v.Icon, v.Title);
+                    foreach (var line in HealthReport.Describe(v)) Console.WriteLine("          " + line);
+                }
+                string path = GpuCheckStore.Save(file);
+                log(path != null ? "Saved to " + path : "Not saved.");
+                return r.Warnings.Count > 0 ? 2 : 0;
+            }
+        }
+
+        /// <summary>The saved GPU checks, newest first: date, minutes, game, main verdict.</summary>
+        static void GpuChecksList()
+        {
+            var all = GpuCheckStore.List();
+            if (all.Count == 0) { Console.WriteLine("No GPU checks in " + GpuCheckStore.Folder); return; }
+            foreach (var i in all)
+            {
+                var f = GpuCheckStore.Load(i.Path);
+                var main = f != null ? GpuCheck.Analyze(f).Main : null;
+                Console.WriteLine("{0}  {1,6}  {2,-16}  {3}{4}", i.Start.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                    Math.Max(1, (int)Math.Round(i.Duration.TotalMinutes)).ToString(CultureInfo.InvariantCulture) + " min",
+                    string.IsNullOrWhiteSpace(i.Game) ? "-" : i.Game.Trim(), main != null ? main.Title : "-", i.Pinned ? "  [pinned]" : "");
+                if (!string.IsNullOrWhiteSpace(i.Note)) Console.WriteLine("                          " + i.Note.Trim());
+            }
+            Console.WriteLine(GpuCheckStore.Folder);
+        }
+
+        static string Clock(int seconds) { return (seconds / 60).ToString(CultureInfo.InvariantCulture) + ":" + (seconds % 60).ToString("00", CultureInfo.InvariantCulture); }
     }
 }

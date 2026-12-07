@@ -13,8 +13,9 @@ namespace IsItCooked.Components
 {
     /// <summary>
     /// The crash timeline's bars: one column per hour, day, week or month, stacked serious (red) / warnings (amber) / other
-    /// (grey), with a thin blue line where a GPU driver, BIOS or Windows update happened. Drawn directly (no chart library).
-    /// Hover or the arrow keys pick a column (<see cref="CurrentChanged"/>); a click, Enter or Space opens it (<see cref="Activated"/>).
+    /// (grey), with a thin blue line where a GPU driver, BIOS or Windows update happened, and a diamond above the bars for
+    /// each GPU check. Drawn directly (no chart library). Hover or the arrow keys pick a column (<see cref="CurrentChanged"/>);
+    /// a click, Enter or Space opens it (<see cref="Activated"/>). A click on a diamond, or G, opens the check (<see cref="CheckActivated"/>).
     /// </summary>
     public sealed class TimelinePlot : FrameworkElement
     {
@@ -38,6 +39,39 @@ namespace IsItCooked.Components
         public event Action<TimelineBucket> CurrentChanged;
         /// <summary>A column was clicked, or Enter or Space pressed on it.</summary>
         public event Action<TimelineBucket> Activated;
+        /// <summary>A GPU check's diamond was clicked, or G pressed on its column (or Enter on a column with only a check).</summary>
+        public event Action<GpuCheckMarker> CheckActivated;
+
+        const double DiamondRadius = 5, DiamondHit = 8;
+
+        /// <summary>Where a time falls across the plot, inside its column.</summary>
+        double XOf(TimelineBucket b, DateTime t)
+        {
+            var plot = Plot;
+            int i = data.Buckets.IndexOf(b);
+            double frac = (t - b.Start).TotalSeconds / Math.Max(1, (b.End - b.Start).TotalSeconds);
+            return Math.Round(plot.Left + Slot * (i + Math.Max(0, Math.Min(1, frac)))) + 0.5;
+        }
+
+        /// <summary>The GPU checks with their x, oldest first.</summary>
+        System.Collections.Generic.List<Tuple<GpuCheckMarker, double>> CheckSpots()
+        {
+            var spots = new System.Collections.Generic.List<Tuple<GpuCheckMarker, double>>();
+            if (data == null || data.Checks == null) return spots;
+            foreach (var b in data.Buckets)
+                foreach (var c in b.Checks) spots.Add(Tuple.Create(c, XOf(b, c.Time)));
+            return spots;
+        }
+
+        /// <summary>The check whose diamond is at this point, or null.</summary>
+        GpuCheckMarker CheckAt(Point p)
+        {
+            if (p.Y > MarkerBand + 2) return null;
+            return CheckSpots().Where(s => Math.Abs(s.Item2 - p.X) <= DiamondHit).OrderBy(s => Math.Abs(s.Item2 - p.X)).Select(s => s.Item1).FirstOrDefault();
+        }
+
+        /// <summary>The newest check in a column, or null.</summary>
+        static GpuCheckMarker LastCheck(TimelineBucket b) { return b == null || b.Checks == null ? null : b.Checks.LastOrDefault(); }
 
         public Timeline Data { get { return data; } }
 
@@ -121,14 +155,13 @@ namespace IsItCooked.Components
             }
 
             // Changes: thin lines behind the bars; a word on top when there is room. Monthly Windows updates stay faint and unlabelled.
+            var checks = CheckSpots();
             double lastLabelRight = double.MinValue;
             foreach (var c in data.Changes)
             {
                 var b = data.Buckets.FirstOrDefault(x => x.Changes.Contains(c));
                 if (b == null) continue;
-                int i = data.Buckets.IndexOf(b);
-                double frac = (c.Time - b.Start).TotalSeconds / Math.Max(1, (b.End - b.Start).TotalSeconds);
-                double x = Math.Round(plot.Left + slot * (i + Math.Max(0, Math.Min(1, frac)))) + 0.5;
+                double x = XOf(b, c.Time);
                 bool minor = c.Kind == ChangeKind.WindowsUpdate;
                 dc.PushOpacity(minor ? 0.35 : 0.9);
                 dc.DrawLine(new Pen(Brand.Info, 1), new Point(x, plot.Top - 4), new Point(x, baseY));
@@ -137,8 +170,26 @@ namespace IsItCooked.Components
                 var ft = Format(c.Marker, Brand.Muted, 11, dip);
                 double left = Math.Max(0, Math.Min(w - ft.Width, x - ft.Width / 2));
                 if (left < lastLabelRight + 4) continue;
+                if (checks.Any(s => s.Item2 > left - DiamondHit && s.Item2 < left + ft.Width + DiamondHit)) continue;   // the check's diamond wins
                 dc.DrawText(ft, new Point(left, 0));
                 lastLabelRight = left + ft.Width;
+            }
+
+            // GPU checks: a diamond in the band above the bars, in the colour of its verdict (the readout says it in words).
+            foreach (var s in checks)
+            {
+                double cy = MarkerBand / 2;
+                var brush = Brand.For(Levels.ToTone(s.Item1.Level));
+                var g = new StreamGeometry();
+                using (var c = g.Open())
+                {
+                    c.BeginFigure(new Point(s.Item2, cy - DiamondRadius), true, true);
+                    c.LineTo(new Point(s.Item2 + DiamondRadius, cy), true, false);
+                    c.LineTo(new Point(s.Item2, cy + DiamondRadius), true, false);
+                    c.LineTo(new Point(s.Item2 - DiamondRadius, cy), true, false);
+                }
+                g.Freeze();
+                dc.DrawGeometry(brush, new Pen(Brand.Text, 0.75), g);
             }
 
             // Bars, from the baseline up: serious, warnings, other. A 2px gap between parts; the top end is rounded.
@@ -228,8 +279,9 @@ namespace IsItCooked.Components
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            int i = IndexAt(e.GetPosition(this));
-            Cursor = i >= 0 && data.Buckets[i].Total > 0 ? Cursors.Hand : null;
+            var p = e.GetPosition(this);
+            int i = IndexAt(p);
+            Cursor = (i >= 0 && data.Buckets[i].Total > 0) || CheckAt(p) != null ? Cursors.Hand : null;
             if (i == hovered) return;
             hovered = i;
             InvalidateVisual();
@@ -248,7 +300,15 @@ namespace IsItCooked.Components
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
             base.OnMouseLeftButtonUp(e);
-            int i = IndexAt(e.GetPosition(this));
+            var p = e.GetPosition(this);
+            int i = IndexAt(p);
+            var check = CheckAt(p);
+            if (check != null)
+            {
+                if (i >= 0) selected = i;
+                CheckActivated?.Invoke(check);
+                return;
+            }
             if (i < 0) return;
             selected = i;
             Activated?.Invoke(data.Buckets[i]);
@@ -291,7 +351,17 @@ namespace IsItCooked.Components
                 case Key.PageDown: i += 7; break;
                 case Key.Enter:
                 case Key.Space:
-                    if (selected >= 0) Activated?.Invoke(data.Buckets[selected]);
+                    if (selected >= 0)
+                    {
+                        var b = data.Buckets[selected];
+                        // A column with a GPU check and no crashes: the check is what there is to open.
+                        if (b.Total == 0 && LastCheck(b) != null) CheckActivated?.Invoke(LastCheck(b));
+                        else Activated?.Invoke(b);
+                    }
+                    e.Handled = true;
+                    return;
+                case Key.G:
+                    if (selected >= 0 && LastCheck(data.Buckets[selected]) != null) CheckActivated?.Invoke(LastCheck(data.Buckets[selected]));
                     e.Handled = true;
                     return;
                 default: return;
@@ -306,7 +376,7 @@ namespace IsItCooked.Components
         int Find(int from, int dir)
         {
             for (int i = from + dir; i >= 0 && i < data.Buckets.Count; i += dir)
-                if (data.Buckets[i].Total > 0) return i;
+                if (data.Buckets[i].Total > 0 || data.Buckets[i].Checks.Count > 0) return i;
             return from;
         }
 

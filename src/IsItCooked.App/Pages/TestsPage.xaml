@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- The stability tests: CPU, memory and drives, one tab each. Tests keep running when you switch pages. -->
+<!-- The stability tests: CPU, memory and drives, one tab each, and the GPU check. Tests and checks keep running when you switch pages. -->
 <Page x:Class="IsItCooked.Pages.TestsPage"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -16,6 +16,7 @@
       <TabItem Header="CPU"><p:CpuTestTab /></TabItem>
       <TabItem Header="Memory"><p:MemoryTestTab /></TabItem>
       <TabItem Header="Drives"><p:DriveTestTab /></TabItem>
+      <TabItem Header="GPU"><p:GpuCheckTab /></TabItem>
     </TabControl>
   </Grid>
 </Page>

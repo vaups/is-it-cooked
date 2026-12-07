@@ -19,8 +19,10 @@ namespace IsItCooked.Pages
         {
             InitializeComponent();
             State.ResultsChanged += Fill;
+            State.GpuChecksChanged += Fill;
             State.PropertyChanged += (s, e) => { if (e.PropertyName == nameof(AppState.Scanning)) RescanButton.IsEnabled = !State.Scanning; };
             TimelinePanel.Activated += b => SelectPeriod(b.Start, b.End);
+            TimelinePanel.CheckActivated += c => State.OpenGpuCheck(c.Path);
             if (State.HasScanned) Fill();
         }
 
@@ -31,7 +33,7 @@ namespace IsItCooked.Pages
             var cutoff = State.Cutoff;
             rows = CrashList.Build(State.Events, State.Dumps, cutoff, AppCrashes.IsChecked == true);
             Table.ItemsSource = rows;
-            TimelinePanel.Show(CrashTimeline.Build(rows, State.Changes, cutoff, now), now);
+            TimelinePanel.Show(CrashTimeline.Build(rows, State.Changes, State.GpuCheckMarkers, cutoff, now), now);
             Details.Text = rows.Count == 0 ? "None" : "";
         }
 

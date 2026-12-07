@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 
@@ -22,6 +23,11 @@ namespace IsItCooked
         /// <summary>Driver, BIOS and Windows changes (all of them, not only the ones in the range).</summary>
         public IList<SystemChange> Changes = new List<SystemChange>();
         public IList<string> TestLogs = new List<string>();
+        /// <summary>The newest GPU check, worked out, or null; and the one before it of the same game, or null.</summary>
+        public GpuCheckResult LatestGpuCheck, PreviousGpuCheck;
+        /// <summary>Every saved GPU check (headers only) and its marker (main verdict), newest first.</summary>
+        public IList<GpuCheckInfo> GpuChecks = new List<GpuCheckInfo>();
+        public IList<GpuCheckMarker> GpuCheckMarkers = new List<GpuCheckMarker>();
     }
 
     /// <summary>The plain-text report people attach to a bug report or send to a friend who knows PCs.</summary>
@@ -84,6 +90,9 @@ namespace IsItCooked
             sb.AppendLine().AppendLine("GAMES (crashes in the time range, likely cause, dumps and error reports)");
             foreach (var line in GameCrashes.ReportLines(r.Events, cutoff)) sb.AppendLine(line);
 
+            sb.AppendLine().AppendLine("GPU CHECK (what held the graphics card back while gaming)");
+            foreach (var line in GpuCheckLines(r, cutoff)) sb.AppendLine(line);
+
             sb.AppendLine().AppendLine("DRIVER, BIOS AND WINDOWS CHANGES (newest first)");
             var changes = (r.Changes ?? new List<SystemChange>()).OrderByDescending(c => c.Time).ToList();
             if (changes.Count == 0) sb.AppendLine("None found.");
@@ -103,5 +112,68 @@ namespace IsItCooked
             foreach (var log in r.TestLogs) sb.AppendLine(log);
             return sb.ToString();
         }
+
+        /// <summary>
+        /// The GPU CHECK section: the latest check (its stats, verdicts and steps), what changed since the check before it of
+        /// the same game, and one line per check in the time range.
+        /// </summary>
+        public static IEnumerable<string> GpuCheckLines(ReportInput r, DateTime cutoff)
+        {
+            var inv = CultureInfo.InvariantCulture;
+            var c = r.LatestGpuCheck;
+            if (c == null || c.Info == null) { yield return "None yet. Run one on Tests > GPU while you play."; yield break; }
+            var i = c.Info;
+            var about = new List<string> { i.Start.ToString("yyyy-MM-dd HH:mm", inv), CheckMinutes(i) };
+            foreach (var part in new[] { i.Game, i.Gpu, Known(i.Driver) ? "driver " + i.Driver : "", Known(i.Bios) ? "BIOS " + i.Bios : "" })
+                if (Known(part)) about.Add(part.Trim());
+            yield return "Latest: " + string.Join(", ", about);
+            if (Known(i.Note)) yield return "Note: " + i.Note.Trim();
+            string stats = GpuCheck.StatsLine(c.Stats);
+            if (Known(stats)) yield return stats;
+            if (c.TooShort) yield return "Too short for a verdict.";
+            foreach (var v in c.Verdicts)
+            {
+                yield return "[" + v.Icon + "] " + v.Title;
+                foreach (var line in Describe(v)) yield return "    " + line;
+            }
+
+            var before = r.PreviousGpuCheck;
+            if (before != null && before.Info != null)
+            {
+                var cmp = GpuCheckCompare.Compare(before, c, r.Changes);
+                string line = GpuCheckCompare.Line(cmp);
+                yield return "Since " + before.Info.Start.ToString("yyyy-MM-dd HH:mm", inv) + ": " + (Known(line) ? line : "about the same");
+                foreach (var s in cmp.Stats.Where(x => x.Change != GpuChange.Same))
+                    yield return "    " + s.Label + ": " + s.Older + " → " + s.Newer + " (" + s.Change.ToString().ToLowerInvariant() + ")";
+                foreach (var v in cmp.Verdicts)
+                    yield return "    " + v.Title + ": " + v.Change.ToString().ToLowerInvariant() + Shares(v.OlderShare, v.NewerShare);
+                foreach (var b in cmp.Between) yield return "    In between: " + b;
+                foreach (var n in cmp.Notes) yield return "    " + n;
+            }
+
+            var inRange = (r.GpuChecks ?? new List<GpuCheckInfo>()).Where(x => x != null && x.Start >= cutoff).OrderByDescending(x => x.Start).ToList();
+            yield return "Checks in the time range: " + inRange.Count.ToString(inv);
+            foreach (var x in inRange)
+            {
+                var m = (r.GpuCheckMarkers ?? new List<GpuCheckMarker>()).FirstOrDefault(k => k != null && SamePath(k.Path, x.Path));
+                yield return x.Start.ToString("yyyy-MM-dd HH:mm", inv) + "  " + CheckMinutes(x).PadLeft(6) + "  " + (Known(x.Game) ? x.Game.Trim() : "-").PadRight(16) +
+                             "  " + (m != null && Known(m.Title) ? m.Title : "-") + (x.Pinned ? "  [pinned]" : "");
+            }
+        }
+
+        static string CheckMinutes(GpuCheckInfo i)
+        {
+            return Math.Max(1, (int)Math.Round(i.Duration.TotalMinutes)).ToString(CultureInfo.InvariantCulture) + " min";
+        }
+
+        static string Shares(double? older, double? newer)
+        {
+            Func<double?, string> pct = s => s.HasValue ? Math.Round(s.Value * 100).ToString("0", CultureInfo.InvariantCulture) + "%" : "-";
+            return older.HasValue || newer.HasValue ? " (" + pct(older) + " → " + pct(newer) + ")" : "";
+        }
+
+        static bool Known(string s) { return !string.IsNullOrWhiteSpace(s); }
+
+        static bool SamePath(string a, string b) { return !string.IsNullOrEmpty(a) && string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
     }
 }

@@ -40,7 +40,7 @@ Any editor works. Visual Studio, VS Code with the C# Dev Kit, and Rider can all 
 | `…Core/Games/` | The Games page, one profile per game (CS2 for now): finds it through Steam, its crashes and their likely cause, the checklist, and the autoexec builder with its list of checked commands |
 | `…Core/Hardware/` | Inventory and sensors (LibreHardwareMonitor → HWiNFO → Windows/NVML fallbacks), graph history and **Record** |
 | `…Core/Health/` | The verdict, the cards and `TimeRange`, the time range the Overview, Crashes & errors and the report share |
-| `…Core/Performance/` | The GPU quick checks: screens on the motherboard, PCIe slot width, battery and power limit |
+| `…Core/Performance/` | The GPU quick checks (screens on the motherboard, PCIe slot width, battery and power limit) and the GPU check: `GpuCheckTypes.cs` (its types), `GpuCheckRecorder.cs` and `GpuProcesses.cs` (recording, and which program used the GPU most), `GpuCheck.cs` (the verdicts), `GpuCheckStore.cs` (the saved checks) and `GpuCheckCompare.cs` (two checks side by side) |
 | `…Core/Platform/` | `Native.cs`: Windows and NVML calls |
 | `…Core/Recommendations/` | The steps and buttons for each finding (`Advice.cs`), who made each part (`Vendors.cs`), and `LinkTable.cs`, the reviewed list of web pages findings can open |
 | `…Core/Reports/` | `HealthReport.cs`: the text from **Save report** |
@@ -51,8 +51,8 @@ Any editor works. Visual Studio, VS Code with the C# Dev Kit, and Rider can all 
 | `…Core/CommandLine.cs` | The command-line mode |
 | `…Core/PageIds.cs` | Page and tab names for `ISITCOOKED_PAGE` |
 | `src/IsItCooked.App/` | The window (WPF, with the WPF UI library). `Program.cs` starts it and loads the libraries embedded in the exe (see `Directory.Build.targets`). `MainWindow` holds the sidebar. |
-| `…App/Components/` | Building blocks: cards, tiles, finding list, live graph, crash timeline, range picker, update banner, styles |
-| `…App/Pages/` | The pages and their tabs |
+| `…App/Components/` | Building blocks: cards, tiles, finding list, live graph, crash timeline, GPU check charts (`GpuCheckCharts.cs`), range picker, update banner, styles |
+| `…App/Pages/` | The pages and their tabs. `GpuCheckTab` is *Stability tests > GPU*. |
 | `…App/Services/` | What runs in the background: scans and shared state (`AppState.cs`), sensors, tests, updates, theme, the sensor-driver install, dialogs and links |
 | `src/IsItCooked.Cli/` | `IsItCookedCli.exe`, a command-line build for testing |
 | `src/IsItCooked.Setup/` | The installer wizard, and the uninstaller in `Uninstall/` |
@@ -87,6 +87,7 @@ Any editor works. Visual Studio, VS Code with the C# Dev Kit, and Rider can all 
 .\dist\cli\IsItCookedCli.exe --mem 512 --passes 1   # memory test engine
 .\dist\cli\IsItCookedCli.exe --hw                   # every sensor reading
 .\dist\cli\IsItCookedCli.exe --report               # findings (run as admin for full data)
+.\dist\cli\IsItCookedCli.exe --gpu-check 5          # GPU check: start it, then play for 5 minutes
 ```
 
 `build.ps1` options:
@@ -113,6 +114,8 @@ Any editor works. Visual Studio, VS Code with the C# Dev Kit, and Rider can all 
 | `--cpu <sec> [--cycle <secPerCore>]` | CPU test, all cores or one core at a time |
 | `--mem <MB> [--passes N]` | Memory test |
 | `--disk <X:> [--size MB]` | Drive test |
+| `--gpu-check <minutes>` | GPU check for up to 60 minutes: what held the card back. Saved with the app's checks. |
+| `--gpu-checks` | The saved GPU checks and their folder |
 | `--update-check` | What the update check finds |
 | `--update-download` | Also downloads and verifies the update, but never runs it |
 | `--get-pawnio [folder]` | Downloads and signature-checks PawnIO's installer, but never runs it |
@@ -123,10 +126,11 @@ Exit code `0` means pass or done, `2` errors found, `1` an unknown switch (it pr
 
 Open the pages you changed. These help:
 
-- `ISITCOOKED_PAGE=<page>` (environment variable) opens a page directly: `overview`, `crashes`, `hardware/cpu`, `hardware/gpu`, `hardware/memory`, `hardware/storage`, `hardware/power`, `hardware/fans`, `tests/cpu`, `tests/memory`, `tests/drive`, `settings`, `about`, `drivers`, `games/crashes`, `games/checklist` or `games/autoexec`. `hardware`, `tests` and `games` open the first tab. The numbers from 1.x still work (0 Overview, 1 Crashes, 2-7 the hardware tabs, 8-10 the tests, 11 About).
+- `ISITCOOKED_PAGE=<page>` (environment variable) opens a page directly: `overview`, `crashes`, `hardware/cpu`, `hardware/gpu`, `hardware/memory`, `hardware/storage`, `hardware/power`, `hardware/fans`, `tests/cpu`, `tests/memory`, `tests/drive`, `tests/gpu`, `settings`, `about`, `drivers`, `games/crashes`, `games/checklist` or `games/autoexec`. `hardware`, `tests` and `games` open the first tab. The numbers from 1.x still work (0 Overview, 1 Crashes, 2-7 the hardware tabs, 8-10 the tests, 11 About).
 - `ISITCOOKED_STEAM_ROOT=<folder>` makes the Games page use that folder as Steam instead of the real one. Put `steamapps\libraryfolders.vdf` and `steamapps\appmanifest_730.acf` in it (see `FakeSteam` in `GamesTests.cs`) to try the autoexec builder **without touching your real CS2 files**. Always use it when testing Save or Restore.
+- `ISITCOOKED_DATA_DIR=<folder>` makes the app keep its GPU checks in `<folder>\GpuChecks` instead of `%LOCALAPPDATA%\IsItCooked\GpuChecks`. Use it to try the GPU check, pin, note and delete **without touching your real checks**.
 - `ISITCOOKED_UPDATE_FEED=file:///C:/path/feed.json` makes the update check read a local file shaped like GitHub's [latest-release answer](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) instead of asking GitHub. Each asset needs `name`, `browser_download_url` and `digest` (`sha256:<hex>`). Only `file:` URLs work, for the feed and its downloads. To see the banner, build a copy with a lower `-Version` and point it at a feed for your current build.
-- `IsItCooked-Setup.exe /test:<folder> /dir:<folder>\inst` runs the real installer but puts shortcuts in `<folder>`, skips the *Settings > Apps* entry and the driver. Remove it again with `Uninstall.exe /uninstall /silent /test:<folder>`. `/nodriver` hides the driver option.
+- `IsItCooked-Setup.exe /test:<folder> /dir:<folder>\inst` runs the real installer but puts shortcuts in `<folder>`, skips the *Settings > Apps* entry and the driver. Remove it again with `Uninstall.exe /uninstall /silent /test:<folder>`: it deletes `<folder>\IsItCooked\GpuChecks`, never your real checks. `/nodriver` hides the driver option.
 - `ISITCOOKED_SETUP_PAGE=<0-3>` opens the installer wizard at that page (for screenshots).
 - `ISITCOOKED_READ_PC=1` lets the `ReadThisPc` test print what the GPU quick checks see on this PC: `dotnet test tests\IsItCooked.Core.Tests --filter "Name=ReadThisPc" --logger "console;verbosity=detailed"`.
 - To try Limited mode on an admin account: `$env:__COMPAT_LAYER='RunAsInvoker'; .\dist\IsItCooked.exe`.

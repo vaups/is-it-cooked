@@ -8,10 +8,10 @@ namespace IsItCooked.Pages
     {
         public TestsPage() { InitializeComponent(); }
 
-        /// <summary>"cpu", "memory" or "drive" (from ISITCOOKED_PAGE).</summary>
+        /// <summary>"cpu", "memory", "drive" or "gpu" (from ISITCOOKED_PAGE, or a GPU check marker).</summary>
         public void SelectTab(string name)
         {
-            int i = Array.IndexOf(new[] { "cpu", "memory", "drive" }, (name ?? "").ToLowerInvariant());
+            int i = Array.IndexOf(new[] { "cpu", "memory", "drive", "gpu" }, (name ?? "").ToLowerInvariant());
             if (i >= 0) Tabs.SelectedIndex = i;
         }
     }

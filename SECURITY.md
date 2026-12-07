@@ -37,6 +37,8 @@ The command-line switches `--update-check`, `--update-download` and `--get-pawni
 | Each GPU driver and BIOS version it has seen, with the date | `HKEY_CURRENT_USER\Software\IsItCooked\Seen` | During a scan, when it first sees one. This is how it can date a BIOS update. |
 | Reports | Where you choose (Documents by default), `IsItCooked-report-<date>-<time>.txt` | When you click **Save report** |
 | Sensor recordings | Documents, `IsItCooked-sensors-<date>-<time>.csv` | While **Record** is on |
+| GPU checks: one sensor reading a second, the GPU's name, driver and BIOS version, the game's exe name (`cs2.exe`) and your note | `%LOCALAPPDATA%\IsItCooked\GpuChecks`, one CSV file per check. The newest 50 are kept, plus any you pin. | When a GPU check stops (Stability tests > GPU, or `--gpu-check`), and when you pin, note or delete one |
+| An exported GPU check | Documents, `IsItCooked-gpu-check-<date>-<time>.csv` | When you click **Export** |
 | Drive test data | `IsItCooked_disktest.tmp` at the root of the tested drive (`%TEMP%` for the Windows drive) | During a drive test; deleted when it ends |
 | PawnIO installer | `%TEMP%\IsItCooked\PawnIO_setup.exe` | When you ask for the driver; deleted if the signature check fails |
 | Updates | `%TEMP%\IsItCooked\update` | When you click **Update now**. The downloaded exe is deleted at the next start; the installer's `update.log` stays until you uninstall. |
@@ -44,7 +46,9 @@ The command-line switches `--update-check`, `--update-download` and `--get-pawni
 | CS2's `autoexec.cfg`, its backups and a temporary file | CS2's `game\csgo\cfg` folder | Only when you click **Save** or **Restore** and confirm (see below) |
 | The app, `Uninstall.exe`, *Is It Cooked* shortcuts on the desktop and Start menu, and the *Settings > Apps* entry (`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\IsItCooked`) | `%LocalAppData%\Programs\IsItCooked` (or the folder you choose) | When you install or update |
 
-The uninstaller removes the app, its shortcuts, the *Settings > Apps* entry, `HKEY_CURRENT_USER\Software\IsItCooked`, the PawnIO installer and `%TEMP%\IsItCooked\update`. It keeps your reports, recordings and CS2 files. PawnIO stays installed: remove it in *Settings > Apps*.
+The uninstaller removes the app, its shortcuts, the *Settings > Apps* entry, `HKEY_CURRENT_USER\Software\IsItCooked`, the GPU checks in `%LOCALAPPDATA%\IsItCooked`, the PawnIO installer and `%TEMP%\IsItCooked\update`. It keeps your reports, recordings, exported checks and CS2 files.
+
+GPU checks are never sent anywhere. **Open file...** shows someone else's check and only reads it: the file is never changed, run or added to your list, and its note is shown as plain text. To find the game, a check reads Windows' GPU usage counters and the process list, every 5 seconds while it records; it never opens the game's process. PawnIO stays installed: remove it in *Settings > Apps*.
 
 To date driver and Windows updates the app also reads Windows' own records (event logs, `C:\Windows\INF\setupapi.dev*.log`, the installed-updates list and the registry). It only reads them.
 

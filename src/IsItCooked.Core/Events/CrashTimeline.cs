@@ -24,11 +24,15 @@ namespace IsItCooked
         public int Other { get { return Rows.Count(r => r.Level < 2); } }
         public int Total { get { return Rows.Count; } }
 
-        /// <summary>"Dec 6: 2 crashes, 1 warning. NVIDIA driver 621.47 installed." or "Dec 5: none."</summary>
+        /// <summary>"Dec 6: 2 crashes, 1 warning. NVIDIA driver 621.47 installed. GPU check: Full speed." or "Dec 5: none."</summary>
         public string Describe(DateTime now)
         {
             string text = Label + ": " + (Total == 0 ? "none" : Timeline.Counts(Serious, Warnings, Other));
-            foreach (var c in Changes) text += ". " + c.Short();
+            // Changes and checks in the order they happened (a driver install, then the check that tests it).
+            var notes = Changes.Select(c => new KeyValuePair<DateTime, string>(c.Time, c.Short()))
+                .Concat(Checks.Select(g => new KeyValuePair<DateTime, string>(g.Time, "GPU check" + (string.IsNullOrEmpty(g.Title) ? "" : ": " + g.Title))))
+                .OrderBy(n => n.Key);
+            foreach (var n in notes) text += ". " + n.Value;
             return text + ".";
         }
     }
@@ -102,7 +106,12 @@ namespace IsItCooked
         /// <summary>As above, with GPU checks as markers (<see cref="Timeline.Checks"/>, <see cref="TimelineBucket.Checks"/>).</summary>
         public static Timeline Build(IEnumerable<CrashRow> rows, IEnumerable<SystemChange> changes, IEnumerable<GpuCheckMarker> checks, DateTime cutoff, DateTime now)
         {
-            return Build(rows, changes, cutoff, now);   // placeholder until 2.1B: the checks aren't placed yet
+            var t = Build(rows, changes, cutoff, now);
+            if (t.Buckets.Count == 0) return t;
+            // Only the checks inside the range, like the changes. They never become a change, so never a "since" range.
+            t.Checks = (checks ?? Enumerable.Empty<GpuCheckMarker>()).Where(c => c != null && c.Time >= t.From && c.Time <= now).OrderBy(c => c.Time).ToList();
+            foreach (var c in t.Checks) Find(t, c.Time).Checks.Add(c);
+            return t;
         }
 
         static TimelineBucket Find(Timeline t, DateTime time)

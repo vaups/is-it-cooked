@@ -156,6 +156,7 @@ namespace IsItCooked
         public int? PcieGen, PcieLanes, PcieMaxGen, PcieMaxLanes;
 
         // Shares of the counted seconds, 0-1, one per verdict. Null: this card can't tell (no flags, no reading).
+        // SlowLinkShare is of the seconds at GpuCheck.SlowLinkLoad or more: below it cards slow the link on purpose.
         public double? OverheatingShare, HeatShare, PowerBrakeShare, PowerLimitShare, SlowLinkShare, VramFullShare, CpuLimitedShare, FrameCapShare;
     }
 

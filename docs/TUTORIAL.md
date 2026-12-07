@@ -134,6 +134,36 @@ On NVIDIA cards the **GPU** tab's sensor list also shows two rows:
 
 **Record** saves both as numbers too (`PCIe gen`, `PCIe lanes`, and a 0/1 column for each **Limited by** reason), so you can see them in Excel next to clocks and temperatures.
 
+### Why is my game slow?
+
+The quick checks above look at the PC sitting still. The **GPU check** watches the graphics card while you play and says what held it back.
+
+1. Open **Stability tests > GPU**. Type a note if you like (the map and settings), then click **Start**.
+2. Play for 5 minutes or more. It keeps recording when you switch to the game or another page, and stops by itself after 60 minutes. Only seconds with the GPU at 30% load or more count, so menus and loading screens don't.
+3. Click **Stop**. You get a line of numbers (`21 min · GPU 96% · 2,610 of 2,640 MHz · 74 °C (hot spot 86 °C) · 310 of 320 W · VRAM 9.1 of 16 GB`), what held the card back, worst first, and charts of the whole check.
+
+| Verdict | What it means | What to try |
+|---|---|---|
+| **Overheating** | The card hit its emergency heat limit. | Clean the dust out, check the case fans spin, replace the thermal paste. |
+| **Heat-limited 34% of the time** | It slowed down to stay cool. On AMD and Intel cards it says *Probably*: they don't report why they slow down. | Clean the dust out, improve case airflow. If the hot spot is far above the core, replace the thermal paste. |
+| **Power brake** | The power supply told the card to slow down. | Check the 12V cable at both ends. Use separate cables, not one split cable. |
+| **PCIe Gen3 x8 under load (can do Gen4 x16)** | The slot connection was slower than card and slot allow. | Use the top long slot, push the card all the way in, try without a riser cable, set the slot to Auto in the BIOS. |
+| **VRAM full** | Video memory was full. Can cause stutter. | Lower texture quality. |
+| **CPU-limited** | One CPU thread was flat out while the GPU waited. | A faster graphics card won't help in this game. |
+| **Frame cap or V-Sync on** | The card had time to spare. That's fine. | Nothing. |
+| **Full speed** | Nothing held the card back. | Nothing. |
+
+**Prove the fix.** Fix one thing, then run another check in the same game with the same settings. Under the verdicts it says what changed since your last check of that game, and **Compare** shows any two checks side by side: each number better or worse, verdicts that came or went, and driver, BIOS or Windows updates in between. It warns you when the games or the graphics cards differ.
+
+**Past checks** lists every check, newest first. The newest 50 are kept; **Pin** keeps one for good. Each row can also add a **Note**, **Export** a copy to Documents to send to a friend, or **Delete** it. **Open file...** shows a check someone sent you; it's never changed or added to your list.
+
+Checks also show up elsewhere:
+
+- On the crash timeline as diamonds, colored by the verdict. Click one, or press **G** on its column, to open it.
+- In **What we found**, when the latest check has a warning and is inside the time range.
+- On the **GPU** tab of **Hardware**: the last check's verdict.
+- In the saved report, under **GPU CHECK**.
+
 ### BIOS & drivers
 
 This page lists your board (or, for laptops and prebuilt PCs, the model), the BIOS version and date, and the GPU and chipset driver versions with their dates. The **Old BIOS** finding has a button that opens it.
@@ -230,11 +260,11 @@ By default it installs to `%LocalAppData%\Programs\IsItCooked`, just for you. To
 
 ### Where things go
 
-Reports and sensor recordings go to your **Documents** folder. Every file and setting the app writes, and when, is listed in [SECURITY.md](../SECURITY.md#what-it-writes).
+Reports, sensor recordings and exported GPU checks go to your **Documents** folder. GPU checks are kept in `%LOCALAPPDATA%\IsItCooked\GpuChecks`, and the uninstaller removes them. Every file and setting the app writes, and when, is listed in [SECURITY.md](../SECURITY.md#what-it-writes).
 
 ### Command line
 
-When you build from source, `dist\cli\IsItCookedCli.exe` runs the scans and tests without a window, for scripts and testing. Its switches are in [CONTRIBUTING.md](../CONTRIBUTING.md#command-line).
+When you build from source, `dist\cli\IsItCookedCli.exe` runs the scans and tests without a window, for scripts and testing. `--gpu-check 20` records a 20-minute GPU check while you play and saves it with the app's checks; `--gpu-checks` lists them. Its switches are in [CONTRIBUTING.md](../CONTRIBUTING.md#command-line).
 
 ### Build it and change it
 

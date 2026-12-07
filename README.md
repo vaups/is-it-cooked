@@ -39,6 +39,7 @@ Your PC crashed, froze, stutters or runs hot, and you want to know **why**, in p
 - **Crashes & errors**: blue screens, freezes and GPU driver crashes, with the driver that crashed. No WinDbg needed.
 - **Hardware**: live CPU, GPU, Memory, Storage, Power and Fans tabs: per-core temperatures, power and clocks, GPU hot spot and memory temperature, drives, voltages and fans. Every reading shows current, min and max. **Record** saves them to a CSV file.
 - **GPU quick checks**: a screen plugged into the motherboard, a card in a slow PCIe slot, a laptop on battery, or an NVIDIA power limit turned down. The GPU tab shows the PCIe link and what's holding the card back.
+- **GPU check**: press Start, play for 5 to 60 minutes, press Stop. It says in a few words what held the card back: heat, power, a slow slot, full video memory, the CPU, or nothing (*Full speed*). Every check is kept, so you can compare before and after a fix, pin, add a note, export one or open a friend's. Checks show on the crash timeline.
 - **BIOS & drivers**: your board or PC model, BIOS, GPU and chipset driver versions with dates, whether a BIOS update is worth it, and a button that opens your maker's BIOS page.
 - **Stability tests**: CPU (all cores, or one core at a time), Memory and Drives, each ending in PASS or FAIL. The Drives tab also shows each drive's health, temperature and whether apps can write to it.
 - **Games**: Counter-Strike 2's crashes with their likely cause (GPU driver, unstable RAM, out of memory or an overlay) and the fix. A read-only checklist (Game Mode, GPU scheduling, power plan, overlays, RGB tools, temperatures in game, the memory test). An autoexec builder that backs up the old `autoexec.cfg` and can restore it.
@@ -58,11 +59,13 @@ New here? The **[tutorial](docs/TUTORIAL.md)** gets you going in 5 minutes, then
 
 ## Screenshots
 
-| Crashes & errors | Hardware > GPU | BIOS & drivers |
+| Crashes & errors | Hardware > GPU | GPU check |
 |---|---|---|
-| ![Crashes & errors: the crash timeline above the list of crashes and errors](docs/images/crashes.png) | ![Hardware, GPU tab: tiles, a live graph and the sensor list](docs/images/gpu.png) | ![BIOS & drivers: board, BIOS and driver versions with dates](docs/images/drivers.png) |
-| **Games > Checklist** | **Stability tests > CPU** | **Installer** |
-| ![Games, Checklist tab: Counter-Strike 2 settings and temperatures in game](docs/images/games.png) | ![Stability tests, CPU tab: test options, result and a table of cores](docs/images/cpu-test.png) | ![The installer wizard](docs/images/installer.png) |
+| ![Crashes & errors: the crash timeline above the list of crashes and errors](docs/images/crashes.png) | ![Hardware, GPU tab: tiles, a live graph and the sensor list](docs/images/gpu.png) | ![Stability tests, GPU tab: a GPU check that was heat-limited, with its steps, the change since the last check, and charts of clock, temperature and load](docs/images/gpu-check.png) |
+| **Games > Checklist** | **Stability tests > CPU** | **BIOS & drivers** |
+| ![Games, Checklist tab: Counter-Strike 2 settings and temperatures in game](docs/images/games.png) | ![Stability tests, CPU tab: test options, result and a table of cores](docs/images/cpu-test.png) | ![BIOS & drivers: board, BIOS and driver versions with dates](docs/images/drivers.png) |
+| **Installer** | | |
+| ![The installer wizard](docs/images/installer.png) | | |
 
 ## FAQ
 
@@ -83,6 +86,9 @@ New programs that aren't code-signed (signing certificates cost money every year
 
 **What does it do to Counter-Strike 2?**
 It never opens the game's process or its memory, injects nothing and draws no overlay. It reads Windows' logs, CS2's crash dumps and its config folder. The only game file it writes is `autoexec.cfg`, when you click **Save** or **Restore**, after backing up the old one. It never edits Steam's files.
+
+**Where are my GPU checks kept?**
+On your PC only, one small file per check in `%LOCALAPPDATA%\IsItCooked\GpuChecks`. The newest 50 are kept, plus any you pin. They're never sent anywhere, and the uninstaller removes them. **Export** copies one to Documents for you to send.
 
 **Why does it ask for administrator rights?**
 Crash dumps, drive health and CPU sensors need them. Without admin rights it still runs in *Limited mode* and shows what it can.

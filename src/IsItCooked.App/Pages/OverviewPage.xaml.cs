@@ -33,6 +33,7 @@ namespace IsItCooked.Pages
             SizeChanged += (s, e) => Cards.Columns = e.NewSize.Width >= 900 ? 3 : 2;
             // A click on a bar opens Crashes & errors at those events.
             TimelinePanel.Activated += b => State.ShowCrashes(b.Start, b.End);
+            TimelinePanel.CheckActivated += c => State.OpenGpuCheck(c.Path);
             if (State.HasScanned) ShowScan();
             if (State.Sensors.Latest != null) ShowTemperatures(State.Sensors.Latest);
         }
@@ -60,7 +61,7 @@ namespace IsItCooked.Pages
 
             var cutoff = range.Cutoff(now);
             var rows = CrashList.Build(State.Events, State.Dumps, cutoff, false);
-            TimelinePanel.Show(CrashTimeline.Build(rows, State.Changes, cutoff, now), now);
+            TimelinePanel.Show(CrashTimeline.Build(rows, State.Changes, State.GpuCheckMarkers, cutoff, now), now);
             ShowInsight();
         }
 
@@ -101,6 +102,15 @@ namespace IsItCooked.Pages
             };
             if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
             var latest = State.Sensors.Latest;
+            // The GPU check before the latest one, of the same game, for "what changed".
+            var check = State.LatestGpuCheck;
+            GpuCheckResult before = null;
+            var beforeInfo = check == null ? null : GpuCheckCompare.Previous(check.Info, State.GpuChecks);
+            if (beforeInfo != null)
+            {
+                var f = GpuCheckStore.Load(beforeInfo.Path);
+                if (f != null) before = GpuCheck.Analyze(f);
+            }
             var input = new ReportInput
             {
                 Created = DateTime.Now,
@@ -113,6 +123,10 @@ namespace IsItCooked.Pages
                 LogStart = State.LogStart,
                 Changes = State.Changes,
                 TestLogs = new[] { State.Tests.CpuLog.Text, State.Tests.MemoryLog.Text, State.Tests.DiskLog.Text },
+                LatestGpuCheck = check,
+                PreviousGpuCheck = before,
+                GpuChecks = State.GpuChecks,
+                GpuCheckMarkers = State.GpuCheckMarkers,
             };
             try
             {

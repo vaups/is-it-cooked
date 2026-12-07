@@ -63,6 +63,7 @@ namespace IsItCooked
             // ISITCOOKED_PAGE opens a page directly: a 1.x number or a name such as "hardware/gpu" (screenshots and tests).
             Open(PageIds.Parse(Environment.GetEnvironmentVariable("ISITCOOKED_PAGE")));
             State.Rescan();
+            State.ReloadGpuChecks();
             State.Sensors.Start();
             if (Updater.AutoCheck)
             {

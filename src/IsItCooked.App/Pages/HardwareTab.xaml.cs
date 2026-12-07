@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using IsItCooked.Components;
 using IsItCooked.Services;
 
@@ -35,7 +38,30 @@ namespace IsItCooked.Pages
             {
                 AppState.Current.ResultsChanged += ShowFindings;
                 ShowFindings();
+                AppState.Current.GpuChecksChanged += ShowGpuCheck;
+                ShowGpuCheck();
             }
+        }
+
+        /// <summary>
+        /// "Last GPU check: Full speed · Dec 6", or "Slow in games? Run a GPU check.": a link to Tests &gt; GPU. The verdict
+        /// has its icon too, so it never rests on colour alone.
+        /// </summary>
+        void ShowGpuCheck()
+        {
+            var latest = AppState.Current.LatestGpuCheck;
+            var main = latest == null ? null : latest.Main;
+            string text = latest == null ? "Slow in games? Run a GPU check."
+                : "Last GPU check: " + (main != null ? main.Title : "Too short") + " · " + Dates.Short(latest.Info.Start, DateTime.Now);
+            var tone = main == null ? Tone.Muted : Levels.ToTone(main.Level);
+            GpuCheckIcon.Symbol = latest == null ? Wpf.Ui.Controls.SymbolRegular.Games24 : ToneSymbolConverter.For(tone);
+            GpuCheckIcon.Foreground = latest == null ? Brand.Accent : Brand.For(tone);
+            var link = new Hyperlink(new Run(text)) { Foreground = Brand.Accent };
+            link.Click += (s, e) => AppState.Current.OpenPage(PageIds.GpuCheck);
+            AutomationProperties.SetName(link, latest == null || main == null ? text : "Last GPU check: " + Levels.Word(main.Level) + ", " + main.Title);
+            GpuCheckText.Inlines.Clear();
+            GpuCheckText.Inlines.Add(link);
+            GpuCheckRow.Visibility = Visibility.Visible;
         }
 
         /// <summary>The GPU problems and warnings from the last scan; nothing when there are none.</summary>
