@@ -7,14 +7,18 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace IsItCooked.Services
 {
     /// <summary>
-    /// Reads every sensor once a second on its own thread, while a page that shows them is open or the CSV recording is on.
-    /// Each reading becomes a <see cref="HardwareSnapshot"/> on that thread; the window gets it through <see cref="Updated"/>.
+    /// Reads every sensor once a second on its own thread, while a page that shows them is open, the CSV recording is on or
+    /// a GPU check records. Each reading becomes a <see cref="HardwareSnapshot"/> on that thread; the window gets it through
+    /// <see cref="Updated"/>.
     /// </summary>
     public sealed class SensorService : ObservableObject
     {
         volatile HwMonitor hw;
         volatile bool stop, wanted;
         volatile SensorCsv csv;
+        volatile GpuCheckRecorder check;
+        bool checkStarting;
+        readonly object checkGate = new object();
         readonly List<int[]> cores = Native.PhysicalCores();
 
         /// <summary>Set while the Overview, the Hardware or the Games page is showing.</summary>
@@ -53,7 +57,8 @@ namespace IsItCooked.Services
             while (!stop)
             {
                 var w = csv;
-                if (wanted || w != null)
+                var c = check;
+                if (wanted || w != null || c != null)
                 {
                     List<Reading> list;
                     try { list = monitor.Update(); }
@@ -66,6 +71,7 @@ namespace IsItCooked.Services
                     var snap = HardwareSnapshot.From(list, cores);
                     History.Add(list);
                     if (w != null) w.Write(list, DateTime.Now);
+                    if (c != null) Record(c, list, snap);
                     Latest = snap;
                     GameTemps.Add(snap, DateTime.Now);
                     AppState.Ui(() => { var h = Updated; if (h != null) h(snap); });
@@ -95,12 +101,83 @@ namespace IsItCooked.Services
             return "Recording to " + path;
         }
 
+        // ---- GPU check ----
+
+        /// <summary>The GPU check that's recording, or null.</summary>
+        public GpuCheckRecorder CurrentGpuCheck { get { return check; } }
+
+        /// <summary>Each second while a GPU check records, on the UI thread.</summary>
+        public event Action<GpuCheckRecorder> GpuCheckUpdated;
+
+        /// <summary>
+        /// A GPU check stopped (Stop, or by itself after an hour), on the UI thread, with the saved file's path. The path is
+        /// null when the check was too short or couldn't be saved.
+        /// </summary>
+        public event Action<GpuCheckRecorder, string> GpuCheckFinished;
+
+        /// <summary>
+        /// Starts a GPU check, unless one is running or starting. Its setup reads the PC for a few seconds, so that happens
+        /// on a background thread; <see cref="GpuCheckUpdated"/> fires once it runs.
+        /// </summary>
+        public bool StartGpuCheck(string note)
+        {
+            lock (checkGate)
+            {
+                if (check != null || checkStarting) return false;
+                checkStarting = true;
+            }
+            var t = new Thread(() =>
+            {
+                GpuCheckRecorder r = null;
+                try { r = GpuCheckRecorder.Start(note, DateTime.Now); } catch { }
+                lock (checkGate) { check = r; checkStarting = false; }
+                AppState.Ui(() =>
+                {
+                    if (r == null) { AppState.Current.Status = "GPU check couldn't start"; return; }
+                    var h = GpuCheckUpdated; if (h != null) h(r);
+                });
+            }) { IsBackground = true, Name = "GPU check start" };
+            t.Start();
+            return true;
+        }
+
+        /// <summary>Stops the GPU check. It's saved with the next sensor update.</summary>
+        public void StopGpuCheck()
+        {
+            var c = check;
+            if (c != null) c.Stop(DateTime.Now);
+        }
+
+        void Record(GpuCheckRecorder c, List<Reading> list, HardwareSnapshot snap)
+        {
+            try { c.Add(list, snap.MainGpu, DateTime.Now); } catch { }   // a bad second must not stop the sensors
+            if (c.Done) Finish(c);
+            else AppState.Ui(() => { var h = GpuCheckUpdated; if (h != null) h(c); });
+        }
+
+        /// <summary>Saves a stopped check (unless it's too short) and tells the window.</summary>
+        void Finish(GpuCheckRecorder c)
+        {
+            lock (checkGate)
+            {
+                if (check != c) return;
+                check = null;
+            }
+            string path = null;
+            if (!c.TooShort)
+                try { path = GpuCheckStore.Save(c.ToFile()); } catch { }
+            AppState.Ui(() => { var h = GpuCheckFinished; if (h != null) h(c, path); });
+        }
+
         public void Stop()
         {
             stop = true;
             var w = csv;
             csv = null;
             if (w != null) w.Dispose();
+            // A check still recording when the window closes is kept, if it's long enough.
+            var c = check;
+            if (c != null) { c.Stop(DateTime.Now); Finish(c); }
         }
     }
 }

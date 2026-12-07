@@ -211,7 +211,9 @@ namespace IsItCooked.Tests
             Assert.AreEqual("drivers", PageIds.Section(PageIds.Parse("drivers")));
             Assert.AreEqual("about", PageIds.Parse("11"));
             Assert.AreEqual("overview", PageIds.Parse("12"));
-            CollectionAssert.AreEqual(new[] { "settings", "drivers", "games/crashes", "games/checklist", "games/autoexec" }, PageIds.All.Skip(12).ToList());
+            CollectionAssert.AreEqual(new[] { "settings", "drivers", "games/crashes", "games/checklist", "games/autoexec", "tests/gpu" }, PageIds.All.Skip(12).ToList());
+            Assert.AreEqual("tests/gpu", PageIds.Parse("tests/gpu"));
+            Assert.AreEqual("gpu", PageIds.Tab(PageIds.GpuCheck));
         }
     }
 }

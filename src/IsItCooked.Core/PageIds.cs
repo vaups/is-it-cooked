@@ -22,8 +22,12 @@ namespace IsItCooked
         /// <summary>The Games page's tabs, for the game it shows (Counter-Strike 2).</summary>
         public static readonly string[] GameTabs = { "crashes", "checklist", "autoexec" };
 
+        /// <summary>The GPU check, a tab of the stability tests added in 2.1 (the numbered tests are above).</summary>
+        public const string GpuCheck = Tests + "/gpu";
+
         /// <summary>Every id. Pages added after 1.x go at the end: the numbers above never change.</summary>
-        public static readonly string[] All = Numbered.Concat(new[] { Settings, Drivers }).Concat(GameTabs.Select(t => Games + "/" + t)).ToArray();
+        public static readonly string[] All = Numbered.Concat(new[] { Settings, Drivers }).Concat(GameTabs.Select(t => Games + "/" + t))
+            .Concat(new[] { GpuCheck }).ToArray();
 
         /// <summary>A page id from a number or a name such as "hardware/gpu". Unknown or empty opens the Overview.</summary>
         public static string Parse(string value)

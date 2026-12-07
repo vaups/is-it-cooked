@@ -14,6 +14,8 @@ namespace IsItCooked
         public string Label = "";
         public List<CrashRow> Rows = new List<CrashRow>();
         public List<SystemChange> Changes = new List<SystemChange>();
+        /// <summary>GPU checks that started in this bucket.</summary>
+        public List<GpuCheckMarker> Checks = new List<GpuCheckMarker>();
         /// <summary>Crashes (red): blue screens, hard resets, crash dumps, GPU driver and hardware errors.</summary>
         public int Serious { get { return Rows.Count(r => r.Level >= 3); } }
         /// <summary>Warnings (amber).</summary>
@@ -38,6 +40,8 @@ namespace IsItCooked
         public List<TimelineBucket> Buckets = new List<TimelineBucket>();
         /// <summary>Changes inside the range, oldest first.</summary>
         public List<SystemChange> Changes = new List<SystemChange>();
+        /// <summary>GPU checks inside the range, oldest first. Their own marker, not a change: never a "since" range.</summary>
+        public List<GpuCheckMarker> Checks = new List<GpuCheckMarker>();
         public int Max { get { return Buckets.Count == 0 ? 0 : Buckets.Max(b => b.Total); } }
         public int Total { get { return Buckets.Sum(b => b.Total); } }
         public string UnitName { get { return Unit.ToString().ToLowerInvariant(); } }
@@ -93,6 +97,12 @@ namespace IsItCooked
             t.Changes = (changes ?? Enumerable.Empty<SystemChange>()).Where(c => c.Time >= from && c.Time <= now).OrderBy(c => c.Time).ToList();
             foreach (var c in t.Changes) Find(t, c.Time).Changes.Add(c);
             return t;
+        }
+
+        /// <summary>As above, with GPU checks as markers (<see cref="Timeline.Checks"/>, <see cref="TimelineBucket.Checks"/>).</summary>
+        public static Timeline Build(IEnumerable<CrashRow> rows, IEnumerable<SystemChange> changes, IEnumerable<GpuCheckMarker> checks, DateTime cutoff, DateTime now)
+        {
+            return Build(rows, changes, cutoff, now);   // placeholder until 2.1B: the checks aren't placed yet
         }
 
         static TimelineBucket Find(Timeline t, DateTime time)

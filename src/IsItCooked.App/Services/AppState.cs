@@ -89,6 +89,43 @@ namespace IsItCooked.Services
         public UpdateService Updates { get; } = new UpdateService();
         public TestRunner Tests { get; } = new TestRunner();
 
+        // ---- GPU checks (Tests > GPU) ----
+
+        /// <summary>The saved GPU checks, newest first (headers only).</summary>
+        public List<GpuCheckInfo> GpuChecks { get; private set; } = new List<GpuCheckInfo>();
+        /// <summary>The newest saved check, worked out, or null.</summary>
+        public GpuCheckResult LatestGpuCheck { get; private set; }
+        /// <summary>After the saved checks change (one saved, pinned, noted or deleted) and are read again, on the UI thread.</summary>
+        public event Action GpuChecksChanged;
+        /// <summary>Someone asked to see this check, by its file (a click on its marker on the crash timeline).</summary>
+        public event Action<string> OpenGpuCheckRequested;
+
+        /// <summary>Reads the saved checks again in the background, then raises <see cref="GpuChecksChanged"/>.</summary>
+        public void ReloadGpuChecks()
+        {
+            List<GpuCheckInfo> list = null;
+            GpuCheckResult latest = null;
+            Background("Reading GPU checks", () =>
+            {
+                list = GpuCheckStore.List();
+                var newest = list.Count > 0 ? GpuCheckStore.Load(list[0].Path) : null;
+                latest = newest != null ? GpuCheck.Analyze(newest) : null;
+            }, ok =>
+            {
+                if (!ok) return;
+                GpuChecks = list;
+                LatestGpuCheck = latest;
+                GpuChecksChanged?.Invoke();
+            });
+        }
+
+        /// <summary>Opens Tests &gt; GPU at this check.</summary>
+        public void OpenGpuCheck(string path)
+        {
+            OpenPage(PageIds.GpuCheck);
+            OpenGpuCheckRequested?.Invoke(path);
+        }
+
         public void Rescan()
         {
             if (Scanning) return;
