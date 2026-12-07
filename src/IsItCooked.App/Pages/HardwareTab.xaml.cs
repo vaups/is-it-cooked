@@ -31,6 +31,19 @@ namespace IsItCooked.Pages
             CoresSection.Visibility = category == HardwareSnapshot.Cpu ? Visibility.Visible : Visibility.Collapsed;
             Sensors.PropertyChanged += OnSensorsChanged;
             ShowRecording();
+            if (category == HardwareSnapshot.Gpu)
+            {
+                AppState.Current.ResultsChanged += ShowFindings;
+                ShowFindings();
+            }
+        }
+
+        /// <summary>The GPU problems and warnings from the last scan; nothing when there are none.</summary>
+        void ShowFindings()
+        {
+            var found = HealthSummary.ToFix(AppState.Current.Findings).Where(f => f.Area == "GPU").ToList();
+            FindingsList.Findings = found;
+            FoundPanel.Visibility = found.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         }
 
         public string Category { get { return category; } }

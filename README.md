@@ -39,7 +39,9 @@ Your PC crashed, froze, stutters or runs hot, and you want to know **why**, in p
 - **Live sensors**: per-core CPU temperature, power and clocks; GPU (including hot spot and memory temperature); RAM, drives, voltage rails and fans. Every reading shows current, min and max.
 - **Stability tests**: CPU (all cores, or one core at a time), RAM and drive write tests, each ending in a clear PASS or FAIL.
 - **Drive health**: life left, data written, temperatures, and whether normal apps can actually write to each drive.
-- **Plain-English findings**: what's wrong, why it matters, and how to fix it.
+- **Plain-English findings**: what's wrong, why it matters, and numbered steps to fix it, with buttons that open the official driver or support page, copy a command, or open the right page of the app.
+- **BIOS & drivers**: your board or PC model, BIOS version and date, GPU and chipset driver versions, whether a BIOS update is worth it, and a button that opens your maker's BIOS download page.
+- **GPU quick checks**: a screen plugged into the motherboard instead of the graphics card, a card in a slow PCIe slot, a laptop on battery, or an NVIDIA power limit turned down. The GPU tab shows the PCIe link and what's holding the card back.
 - **Stays up to date**: tells you when a new version is out and installs it in one click, after checking the download against the checksum GitHub publishes.
 - **No telemetry, no account, no ads.** Free.
 
@@ -64,7 +66,7 @@ New here? The **[tutorial](docs/TUTORIAL.md)** gets you going in 5 minutes, then
 ## FAQ
 
 **Is it safe?**
-The app reads logs and sensors and never changes Windows settings on its own. It goes online for two things only: when it starts, it asks GitHub whether there's a newer version (you can turn that off), and it downloads what you click for: an update, which must match the SHA-256 checksum GitHub published for it, or the sensor driver, whose digital signature is checked before it runs. Nothing about your PC is sent anywhere. To date driver and BIOS updates, it keeps a note of each GPU driver and BIOS version it sees, with the date, under `HKEY_CURRENT_USER\Software\IsItCooked\Seen`. That note stays on your PC, and the uninstaller removes it. The code is all here to read.
+The app reads logs and sensors and never changes Windows settings on its own. It goes online for two things only: when it starts, it asks GitHub whether there's a newer version (you can turn that off), and it downloads what you click for: an update, which must match the SHA-256 checksum GitHub published for it, or the sensor driver, whose digital signature is checked before it runs. Nothing about your PC is sent anywhere. Buttons that open a driver or support page open it in your browser, only when you click. To date driver and BIOS updates, it keeps a note of each GPU driver and BIOS version it sees, with the date, under `HKEY_CURRENT_USER\Software\IsItCooked\Seen`. That note stays on your PC, and the uninstaller removes it. The code is all here to read.
 
 **How do I update?**
 When a new version is out, a banner on the Overview page says so. Click **Update now**: the app downloads it, checks it and reopens as the new version. This works for the installed app and the portable exe. **Settings** has a **Check for updates** button and lets you turn the automatic check off. (Version 1.0.0 came out before this feature. If that's yours, download the latest release once by hand.)

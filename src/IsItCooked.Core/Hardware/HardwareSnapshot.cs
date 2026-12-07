@@ -70,7 +70,7 @@ namespace IsItCooked
         {
             foreach (var n in names)
             {
-                var r = list.FirstOrDefault(x => x.Category == category && (type == null || x.Type == type) && x.Name.IndexOf(n, StringComparison.OrdinalIgnoreCase) >= 0
+                var r = list.FirstOrDefault(x => x.Category == category && !x.RecordOnly && (type == null || x.Type == type) && x.Name.IndexOf(n, StringComparison.OrdinalIgnoreCase) >= 0
                     && x.Value.HasValue && (x.Value.Value > 0 || x.Type == "Load" || x.Type == "Control" || x.Type == "Fan"));
                 if (r != null) return r;
             }
@@ -231,13 +231,15 @@ namespace IsItCooked
         /// <summary>
         /// The rows of a tab's sensor table: grouped by device in the order the devices first appear, then by kind of sensor
         /// (temperatures first), then by name with numbers in numeric order. GPU puts the main card first; Power adds the
-        /// CPU and GPU power readings. Each sensor appears once.
+        /// CPU and GPU power readings. Each sensor appears once. Readings kept only for the CSV recording are left out: their
+        /// text row is there ("PCIe link", "Limited by").
         /// </summary>
         public List<Reading> RowsFor(string category)
         {
-            var rows = Readings.Where(r => r.Category == category && (category != Gpu || r.Device == MainGpu)).ToList();
-            if (category == Gpu) rows.AddRange(Readings.Where(r => r.Category == Gpu && r.Device != MainGpu));
-            if (category == Power) rows.AddRange(Readings.Where(r => (r.Category == Cpu || r.Category == Gpu) && r.Type == "Power"));
+            var shown = Readings.Where(r => !r.RecordOnly).ToList();
+            var rows = shown.Where(r => r.Category == category && (category != Gpu || r.Device == MainGpu)).ToList();
+            if (category == Gpu) rows.AddRange(shown.Where(r => r.Category == Gpu && r.Device != MainGpu));
+            if (category == Power) rows.AddRange(shown.Where(r => (r.Category == Cpu || r.Category == Gpu) && r.Type == "Power"));
             var deviceOrder = new Dictionary<string, int>();
             foreach (var r in rows) if (!deviceOrder.ContainsKey(r.Device ?? "")) deviceOrder[r.Device ?? ""] = deviceOrder.Count;
             var seen = new HashSet<string>();

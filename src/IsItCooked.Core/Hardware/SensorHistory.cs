@@ -19,7 +19,7 @@ namespace IsItCooked
             lock (values)
                 foreach (var r in readings)
                 {
-                    if (!r.Value.HasValue || r.Type == "Info") continue;
+                    if (!r.Value.HasValue || r.Type == "Info" || r.RecordOnly) continue;   // nothing to graph: not in the sensor table
                     Queue<double> q;
                     if (!values.TryGetValue(r.Key, out q)) values[r.Key] = q = new Queue<double>(Capacity + 1);
                     q.Enqueue(r.Value.Value);

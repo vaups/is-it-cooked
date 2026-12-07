@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System.Collections.Generic;
+using System.Linq;
+
+namespace IsItCooked
+{
+    /// <summary>
+    /// What to do about each finding: numbered steps and the buttons under them. <see cref="FindingRules"/> decides what is
+    /// wrong; this decides what to suggest. Buttons open an official page from <see cref="LinkTable"/>, copy a command the
+    /// user runs themselves, or open a page of the app. Nothing here changes the PC or goes online.
+    /// </summary>
+    public static class Advice
+    {
+        const string AdminShell = "Open PowerShell as administrator.";
+        const string CopyCommand = "Copy command";
+
+        static FindingAction MemoryTest() { return FindingAction.Page("Memory test", "tests/memory"); }
+        static FindingAction CpuTest() { return FindingAction.Page("CPU test", "tests/cpu"); }
+        static FindingAction DriveDetails() { return FindingAction.Page("Drive details", "hardware/storage"); }
+        static FindingAction ShowErrors() { return FindingAction.Page("Show errors", PageIds.Crashes); }
+        static FindingAction BiosAndDrivers() { return FindingAction.Page("BIOS & drivers", PageIds.Drivers); }
+        static FindingAction Link(LinkEntry link) { return link == null ? null : FindingAction.Link(link); }
+
+        /// <summary>Adds the steps and buttons (leaving out missing ones: a link the table has no entry for) and returns the finding.</summary>
+        static Finding With(Finding f, IEnumerable<string> steps, params FindingAction[] actions)
+        {
+            f.Steps.AddRange(steps.Where(s => !string.IsNullOrEmpty(s)));
+            foreach (var a in actions)
+                if (a != null && !f.Actions.Any(b => b.Kind == a.Kind && b.Target == a.Target)) f.Actions.Add(a);
+            return f;
+        }
+
+        /// <summary>
+        /// Blue screens. <paramref name="codes"/> are the stop codes in the range (repeats count); the commonest decides the
+        /// steps, unless a crash dump blames a GPU driver (<paramref name="gpuDriverInDump"/>, the maker).
+        /// </summary>
+        public static Finding BlueScreens(Finding f, IEnumerable<uint> codes, string gpuDriverInDump, string gpuVendor, string cpuVendor)
+        {
+            var ranked = (codes ?? new uint[0]).Select(Plain).GroupBy(c => c).OrderByDescending(g => g.Count()).Select(g => g.Key).ToList();
+            var cause = gpuDriverInDump != null ? CrashCause.Gpu : ranked.Count > 0 ? BugChecks.Cause(ranked[0]) : CrashCause.Driver;
+            var docs = (ranked.Count == 0 ? new[] { LinkTable.StopCodes } : ranked.Take(2).Select(LinkTable.StopCode)).Select(Link).ToArray();
+            var gpuDriver = Link(LinkTable.GpuDriver(gpuDriverInDump ?? gpuVendor));
+            switch (cause)
+            {
+                case CrashCause.Gpu:
+                    With(f, new[] { "Remove the GPU driver with DDU, then install the latest.", "Undo any GPU overclock or undervolt.", "Run the memory test." }, docs);
+                    return With(f, new string[0], gpuDriver, Link(LinkTable.Ddu), MemoryTest());
+                case CrashCause.Memory:
+                    With(f, new[] { "Turn off EXPO/XMP and any memory overclock.", "Run the memory test.", "Test overnight with MemTest86+." }, docs);
+                    return With(f, new string[0], MemoryTest(), Link(LinkTable.MemTest86Plus));
+                case CrashCause.Storage:
+                    With(f, new[] { "Back up important files.", "Check the drives' health.", "Update the SSD's firmware with its maker's tool." }, docs);
+                    return With(f, new string[0], DriveDetails());
+                case CrashCause.Hardware:
+                    With(f, new[] { "Undo any overclock or undervolt, PBO and EXPO/XMP included.", "Update the BIOS.", "Run the CPU and memory tests." }, docs);
+                    return With(f, new string[0], BiosAndDrivers(), CpuTest(), MemoryTest());
+                default:
+                    With(f, new[] { "Update Windows, then the chipset and GPU drivers.", "Undo any overclock or undervolt.", "Run the memory test." }, docs);
+                    return With(f, new string[0], Link(LinkTable.ChipsetDriver(cpuVendor)), gpuDriver, MemoryTest());
+            }
+        }
+
+        /// <summary>0x1000007E is 0x7E with a flag bit; 0xC000021A keeps all its digits.</summary>
+        static uint Plain(uint code) { return (code & 0xF0000000) == 0x10000000 ? code & 0x0FFFFFFF : code; }
+
+        public static Finding HardResets(Finding f)
+        {
+            return With(f, new[] { "Check the power cables at the wall, the power supply and the GPU.", "Undo any overclock or undervolt.", "Run the CPU and memory tests." },
+                CpuTest(), MemoryTest());
+        }
+
+        public static Finding GpuCrashes(Finding f, string gpuVendor)
+        {
+            return With(f, new[] { "Remove the GPU driver with DDU, then install the latest.", "Undo any GPU overclock or undervolt.", "Push the GPU power cables fully in.", "Run the memory test." },
+                Link(LinkTable.GpuDriver(gpuVendor)), Link(LinkTable.Ddu), MemoryTest());
+        }
+
+        public static Finding HardwareErrors(Finding f)
+        {
+            return With(f, new[] { "Undo any overclock or undervolt, PBO and EXPO/XMP included.", "Update the BIOS and chipset driver.", "Run the CPU and memory tests." },
+                ShowErrors(), BiosAndDrivers(), CpuTest(), MemoryTest());
+        }
+
+        public static Finding DiskWarnings(Finding f)
+        {
+            return With(f, new[] { "Back up important files.", "Check the drives' health.", "Reseat the drive's cable, or the SSD in its slot." },
+                ShowErrors(), DriveDetails());
+        }
+
+        /// <summary>The drive reports a warning or worse.</summary>
+        public static Finding DriveHealth(Finding f, DriveRow r)
+        {
+            var tool = LinkTable.DriveTool(r.Disk);
+            return With(f, new[] { "Back up this drive now.", tool != null ? "Check it with " + tool.Label + "." : "Check its details.", "Replace it if the warning stays." },
+                Link(tool), DriveDetails());
+        }
+
+        public static Finding DriveFull(Finding f)
+        {
+            return With(f, new[] { "Empty the Recycle Bin.", "Uninstall games and apps you don't use.", "Move big files to another drive." },
+                Link(LinkTable.FreeUpSpace));
+        }
+
+        /// <summary>The command that lets signed-in users change files on the drive again.</summary>
+        public static string WriteAccessCommand(string letter) { return "icacls " + letter + "\\ /grant \"*S-1-5-11:(OI)(CI)M\""; }
+
+        public static Finding CantWrite(Finding f, DriveRow r)
+        {
+            string command = WriteAccessCommand(r.Letter);
+            return With(f, new[] { AdminShell, "Run: " + command }, FindingAction.Copy(CopyCommand, command));
+        }
+
+        public static Finding HotDrive(Finding f, DriveRow r)
+        {
+            var tool = LinkTable.DriveTool(r.Disk);
+            bool nvme = (r.Kind ?? "").IndexOf("NVMe", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            return With(f, new[] { "Improve airflow over the drive.", nvme ? "Fit a heatsink to the SSD." : null, tool != null ? "Update its firmware with " + tool.Label + "." : null },
+                Link(tool), DriveDetails());
+        }
+
+        /// <summary>Undoes the boot timer tweaks, in one line PowerShell runs.</summary>
+        public static string UndoTweaksCommand(IEnumerable<string> tweaks) { return string.Join("; ", tweaks.Select(k => "bcdedit /deletevalue " + k).ToArray()); }
+
+        public static Finding BootTweaks(Finding f, IEnumerable<string> tweaks)
+        {
+            string command = UndoTweaksCommand(tweaks);
+            return With(f, new[] { AdminShell, "Run: " + command, "Restart the PC." }, FindingAction.Copy(CopyCommand, command));
+        }
+
+        public static Finding OldBios(Finding f)
+        {
+            return With(f, new[] { "Find the newest BIOS for your board.", "Read its notes and follow the maker's update guide.", "Keep the PC on until it finishes." },
+                BiosAndDrivers());
+        }
+
+        public static Finding IntegratedGraphics(Finding f)
+        {
+            return With(f, new[] { "Check that no monitor uses the motherboard's video ports.", "In the BIOS, turn off Integrated Graphics (IGD)." },
+                BiosAndDrivers());
+        }
+
+        public static Finding OldGpuDumps(Finding f)
+        {
+            return With(f, new[] { "Open Disk Cleanup and choose Clean up system files.", "Tick System error memory dump files." },
+                Link(LinkTable.FreeUpSpace));
+        }
+
+        public const string HibernateOffCommand = "powercfg /h off";
+
+        public static Finding Hiberfil(Finding f)
+        {
+            return With(f, new[] { AdminShell, "Run: " + HibernateOffCommand }, FindingAction.Copy(CopyCommand, HibernateOffCommand));
+        }
+
+        public static Finding ToolDrivers(Finding f)
+        {
+            return With(f, new[] { "Keep one monitoring tool and one RGB tool.", "Uninstall the others, then restart." },
+                Link(LinkTable.UninstallApps));
+        }
+    }
+}

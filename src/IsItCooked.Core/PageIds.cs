@@ -10,7 +10,8 @@ namespace IsItCooked
     /// </summary>
     public static class PageIds
     {
-        public const string Overview = "overview", Crashes = "crashes", Hardware = "hardware", Tests = "tests", Settings = "settings", About = "about";
+        public const string Overview = "overview", Crashes = "crashes", Hardware = "hardware", Tests = "tests", Settings = "settings", About = "about",
+            Drivers = "drivers";
 
         static readonly string[] Numbered =
         {
@@ -18,7 +19,8 @@ namespace IsItCooked
             "tests/cpu", "tests/memory", "tests/drive", "about"
         };
 
-        public static readonly string[] All = Numbered.Concat(new[] { "settings" }).ToArray();
+        /// <summary>Every id. Pages added after 1.x go at the end: the numbers above never change.</summary>
+        public static readonly string[] All = Numbered.Concat(new[] { Settings, Drivers }).ToArray();
 
         /// <summary>A page id from a number or a name such as "hardware/gpu". Unknown or empty opens the Overview.</summary>
         public static string Parse(string value)

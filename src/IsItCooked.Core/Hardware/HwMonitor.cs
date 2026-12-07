@@ -15,6 +15,11 @@ namespace IsItCooked
         public string Name;
         public string Unit = "";
         public double? Value, Min, Max;
+        /// <summary>
+        /// Only for the CSV recording, as a number: the sensor table shows the same thing as text in another row
+        /// ("PCIe lanes" 16 is in "PCIe link" Gen4 x16).
+        /// </summary>
+        public bool RecordOnly;
         public string Key { get { return Category + "|" + Device + "|" + Type + "|" + Name; } }
 
         public string Fmt(double? v)
@@ -78,6 +83,7 @@ namespace IsItCooked
                                 : !LhmOk || (cat == "CPU" && !CpuSensorsOk);   // Windows counters: everything without the library, else CPU clocks only
                 if (use) list.Add(FromRow(cat, r, isHw));
             }
+            AddNvmlLink(list);
 
             lock (minmax) foreach (var r in list)
             {
@@ -96,6 +102,50 @@ namespace IsItCooked
             if (!list.Any(r => r.Category == "Power" && r.Type == "Voltage")) miss.Add("voltages");
             Missing = miss.Count == 0 ? "" : "Missing: " + string.Join(", ", miss.ToArray()) + (PawnIoInstalled ? ". Needs admin." : "");
             return list;
+        }
+
+        /// <summary>
+        /// "PCIe link" and "Limited by" from NVML on every update: the sensor library has neither, so before they only
+        /// showed without it. They go on the card's own device so they sit with its other readings.
+        /// </summary>
+        static void AddNvmlLink(List<Reading> list)
+        {
+            try
+            {
+                if (!Nvml.Available) return;
+                var s = Nvml.State();
+                if (s == null) return;
+                var gpus = list.Where(r => r.Category == "GPU" && r.Device != null).Select(r => r.Device).Distinct().ToList();
+                string device = gpus.FirstOrDefault(d => d == Nvml.Name) ?? gpus.FirstOrDefault(d => Nvml.Name.Length > 0 && d.EndsWith(Nvml.Name)) ?? Nvml.Name;
+                list.AddRange(NvmlLinkReadings(s, device, list));
+            }
+            catch { }   // an NVML hiccup must not stop the other sensors
+        }
+
+        /// <summary>
+        /// The GPU tab's "PCIe link" ("Gen4 x16") and "Limited by" ("Idle") rows, plus their numbers for the CSV recording:
+        /// "PCIe gen", "PCIe lanes" and a 0/1 "Limited by: ..." column per reason. Skips a row another source already gives.
+        /// </summary>
+        internal static List<Reading> NvmlLinkReadings(NvmlState s, string device, IEnumerable<Reading> existing)
+        {
+            var r = new List<Reading>();
+            var mine = (existing ?? new Reading[0]).Where(x => x.Category == "GPU" && x.Device == device).ToList();
+            Func<string, bool> has = text => mine.Any(x => (x.Name ?? "").IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0);
+            Func<string, string, double, Reading> number = (type, name, v) => new Reading { Category = "GPU", Device = device, Type = type, Name = name, Value = v, RecordOnly = true };
+
+            if (s.LinkGen > 0 && s.LinkWidth > 0 && !has("PCIe link") && !has("Link Width"))
+            {
+                r.Add(new Reading { Category = "GPU", Device = device, Type = "Info", Name = "PCIe link", Unit = Nvml.LinkText(s.LinkGen, s.LinkWidth, s.MaxLinkGen, s.MaxLinkWidth, ((s.Reasons ?? 0) & Nvml.IdleReason) != 0) });
+                r.Add(number("Link", "PCIe gen", s.LinkGen));
+                r.Add(number("Link", "PCIe lanes", s.LinkWidth));
+            }
+            if (s.Reasons.HasValue && !has("Limited by") && !has("Limiter"))
+            {
+                r.Add(new Reading { Category = "GPU", Device = device, Type = "Info", Name = "Limited by", Unit = Nvml.LimitText(s.Reasons.Value) });
+                foreach (var reason in Nvml.LimitReasons)
+                    r.Add(number("Flag", "Limited by: " + reason.Value, (s.Reasons.Value & reason.Key) != 0 ? 1 : 0));
+            }
+            return r;
         }
 
         static string Classify(SensorRow r)

@@ -27,6 +27,27 @@ namespace IsItCooked
     {
         public static string FileName(DateTime now) { return "IsItCooked-report-" + now.ToString("yyyyMMdd-HHmm") + ".txt"; }
 
+        /// <summary>
+        /// A finding's detail, numbered steps, then its links, commands and app pages, one per line (no indent). The report
+        /// and the command line print these under the title; text can't be clicked, so links show their address.
+        /// </summary>
+        public static IEnumerable<string> Describe(Finding f)
+        {
+            if (!string.IsNullOrEmpty(f.Detail)) yield return f.Detail;
+            int n = 0;
+            foreach (var step in f.Steps ?? new List<string>()) yield return ++n + ". " + step;
+            foreach (var a in f.Actions ?? new List<FindingAction>())
+            {
+                if (a == null) continue;
+                switch (a.Kind)
+                {
+                    case ActionKind.OpenUrl: yield return a.Label + ": " + a.Target; break;
+                    case ActionKind.CopyText: yield return "Command: " + a.Target; break;
+                    case ActionKind.OpenPage: yield return "In the app: " + a.Label; break;
+                }
+            }
+        }
+
         public static string Build(ReportInput r)
         {
             var range = r.Range ?? TimeRange.Default;
@@ -40,7 +61,11 @@ namespace IsItCooked
             sb.AppendLine("Time range: " + range.Label + (cutoff > DateTime.MinValue ? " (from " + cutoff.ToString("yyyy-MM-dd HH:mm") + ")" : ""));
             if (older > 0) sb.AppendLine(Dates.Count(older, "older event") + " left out (before the time range).");
             sb.AppendLine().AppendLine(r.Inventory).AppendLine("FINDINGS");
-            foreach (var f in r.Findings) sb.AppendLine("[" + f.Icon + "] " + f.Area + ": " + f.Title).AppendLine("    " + f.Detail);
+            foreach (var f in r.Findings)
+            {
+                sb.AppendLine("[" + f.Icon + "] " + f.Area + ": " + f.Title);
+                foreach (var line in Describe(f)) sb.AppendLine("    " + line);
+            }
 
             sb.AppendLine().AppendLine("CRASH TIMELINE (events per day, days with events only; app crashes left out)");
             var rows = CrashList.Build(r.Events, r.Dumps, cutoff, false).Where(CrashTimeline.Counts).ToList();
@@ -60,7 +85,7 @@ namespace IsItCooked
                               (c.Current ? "[in use now] " : "") + (c.Approximate ? "[date = first seen] " : "") + c.Detail);
 
             sb.AppendLine().AppendLine("SENSORS (current / min / max)");
-            foreach (var s in r.Readings)
+            foreach (var s in r.Readings.Where(s => !s.RecordOnly))
                 sb.AppendLine(string.Format("{0,-8} {1,-30} {2,-34} {3,12} {4,12} {5,12}", s.Category, s.Device, s.Name, s.Fmt(s.Value), s.Fmt(s.Min), s.Fmt(s.Max)));
             sb.AppendLine().AppendLine("CRASH DUMPS");
             foreach (var d in dumps) sb.AppendLine(DumpAnalyzer.Format(d));

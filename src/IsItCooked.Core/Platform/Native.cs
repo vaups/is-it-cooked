@@ -100,9 +100,16 @@ namespace IsItCooked
         [DllImport(DLL)] static extern int nvmlDeviceGetCurrentClocksThrottleReasons(IntPtr dev, out ulong r);
         [DllImport(DLL)] static extern int nvmlDeviceGetCurrPcieLinkGeneration(IntPtr dev, out uint g);
         [DllImport(DLL)] static extern int nvmlDeviceGetCurrPcieLinkWidth(IntPtr dev, out uint w);
+        // "Possible with this device and system": a x16 card in a slot wired x4 reports 4.
+        [DllImport(DLL)] static extern int nvmlDeviceGetMaxPcieLinkGeneration(IntPtr dev, out uint g);
+        [DllImport(DLL)] static extern int nvmlDeviceGetMaxPcieLinkWidth(IntPtr dev, out uint w);
+        [DllImport(DLL)] static extern int nvmlDeviceGetPowerManagementLimit(IntPtr dev, out uint mw);
+        [DllImport(DLL)] static extern int nvmlDeviceGetPowerManagementDefaultLimit(IntPtr dev, out uint mw);
+        [DllImport(DLL)] static extern int nvmlDeviceGetPciInfo_v3(IntPtr dev, byte[] info);
         [DllImport(DLL)] static extern int nvmlDeviceGetPerformanceState(IntPtr dev, out int p);
 
         static bool inited, failed;
+        static readonly object gate = new object();
         static IntPtr dev;
         public static string Name = "", Driver = "";
 
@@ -110,28 +117,105 @@ namespace IsItCooked
         {
             get
             {
-                if (inited) return true;
-                if (failed) return false;
-                try
+                lock (gate)   // the sensor thread and a scan can ask at the same time
                 {
-                    uint n;
-                    if (nvmlInit_v2() != 0 || nvmlDeviceGetCount_v2(out n) != 0 || n == 0 || nvmlDeviceGetHandleByIndex_v2(0, out dev) != 0) { failed = true; return false; }
-                    var sb = new StringBuilder(96);
-                    if (nvmlDeviceGetName(dev, sb, 96) == 0) Name = sb.ToString();
-                    sb = new StringBuilder(96);
-                    if (nvmlSystemGetDriverVersion(sb, 96) == 0) Driver = sb.ToString();
-                    inited = true;
-                    return true;
+                    if (inited) return true;
+                    if (failed) return false;
+                    try
+                    {
+                        uint n;
+                        if (nvmlInit_v2() != 0 || nvmlDeviceGetCount_v2(out n) != 0 || n == 0 || nvmlDeviceGetHandleByIndex_v2(0, out dev) != 0) { failed = true; return false; }
+                        var sb = new StringBuilder(96);
+                        if (nvmlDeviceGetName(dev, sb, 96) == 0) Name = sb.ToString();
+                        sb = new StringBuilder(96);
+                        if (nvmlSystemGetDriverVersion(sb, 96) == 0) Driver = sb.ToString();
+                        inited = true;
+                        return true;
+                    }
+                    catch { failed = true; return false; }
                 }
-                catch { failed = true; return false; }
             }
+        }
+
+        /// <summary>
+        /// The numbers behind the GPU tab's "PCIe link" and "Limited by" rows and the GPU quick checks. Null without an NVIDIA
+        /// card. Each value is read on its own, so an old driver that lacks one call still gives the rest.
+        /// </summary>
+        public static NvmlState State()
+        {
+            if (!Available) return null;
+            var s = new NvmlState();
+            Try(() => { uint v; if (nvmlDeviceGetCurrPcieLinkGeneration(dev, out v) == 0) s.LinkGen = (int)v; });
+            Try(() => { uint v; if (nvmlDeviceGetCurrPcieLinkWidth(dev, out v) == 0) s.LinkWidth = (int)v; });
+            Try(() => { uint v; if (nvmlDeviceGetMaxPcieLinkGeneration(dev, out v) == 0) s.MaxLinkGen = (int)v; });
+            Try(() => { uint v; if (nvmlDeviceGetMaxPcieLinkWidth(dev, out v) == 0) s.MaxLinkWidth = (int)v; });
+            Try(() => { ulong r; if (nvmlDeviceGetCurrentClocksThrottleReasons(dev, out r) == 0) s.Reasons = r; });
+            Try(() => { Util u; if (nvmlDeviceGetUtilizationRates(dev, out u) == 0) s.Load = u.gpu; });
+            Try(() => { uint v; if (nvmlDeviceGetPowerManagementLimit(dev, out v) == 0) s.PowerLimitW = v / 1000.0; });
+            Try(() => { uint v; if (nvmlDeviceGetEnforcedPowerLimit(dev, out v) == 0) s.EnforcedPowerLimitW = v / 1000.0; });
+            Try(() => { uint v; if (nvmlDeviceGetPowerManagementDefaultLimit(dev, out v) == 0) s.DefaultPowerLimitW = v / 1000.0; });
+            Try(() =>
+            {
+                var info = new byte[128];   // nvmlPciInfo_t: busIdLegacy[16], domain, bus, ...
+                if (nvmlDeviceGetPciInfo_v3(dev, info) == 0) s.Bus = (int)BitConverter.ToUInt32(info, 20);
+            });
+            return s;
+        }
+
+        static void Try(Action a) { try { a(); } catch { } }
+
+        /// <summary>NVML's clock limit reasons, in the words the GPU tab uses. Each also gets a 0/1 column in the CSV recording.</summary>
+        public static readonly KeyValuePair<ulong, string>[] LimitReasons =
+        {
+            new KeyValuePair<ulong, string>(0x1, "Idle"),
+            new KeyValuePair<ulong, string>(0x2, "Clock setting"),
+            new KeyValuePair<ulong, string>(0x4, "Power limit"),
+            new KeyValuePair<ulong, string>(0x8, "Hardware slowdown"),
+            new KeyValuePair<ulong, string>(0x10, "Sync boost"),
+            new KeyValuePair<ulong, string>(0x20, "Temperature"),
+            new KeyValuePair<ulong, string>(0x40, "Overheating"),
+            new KeyValuePair<ulong, string>(0x80, "Power brake"),
+            new KeyValuePair<ulong, string>(0x100, "Display clock"),
+            new KeyValuePair<ulong, string>(0x200, "Board limit"),
+            new KeyValuePair<ulong, string>(0x400, "Reliability"),   // newer drivers; the usual one at full load
+        };
+
+        /// <summary>"None", "Idle", "Power limit, Temperature".</summary>
+        public static string LimitText(ulong x)
+        {
+            if (x == 0) return "None";
+            var s = new List<string>();
+            foreach (var r in LimitReasons)
+            {
+                if ((x & r.Key) == 0) continue;
+                if (r.Key == 0x8 && (x & 0xC0) != 0) continue;   // hardware slowdown is also set for overheating and power brake
+                s.Add(r.Value);
+            }
+            return s.Count == 0 ? "Other" : string.Join(", ", s.ToArray());
+        }
+
+        /// <summary>The "Idle" limit reason: the card has dropped its clocks and its PCIe speed to save power.</summary>
+        public const ulong IdleReason = 0x1;
+
+        /// <summary>
+        /// "Gen4 x16"; below the maximum: "Gen1 x16 (max Gen4)", "Gen4 x8 (max x16)". At idle every NVIDIA card drops to Gen1,
+        /// so a lower speed then reads "Gen1 x16 (idle)"; fewer lanes is a real fault and still shows: "Gen1 x8 (idle, max x16)".
+        /// </summary>
+        public static string LinkText(int gen, int width, int maxGen, int maxWidth, bool idle = false)
+        {
+            var notes = new List<string>();
+            var max = new List<string>();
+            if (maxGen > gen) { if (idle) notes.Add("idle"); else max.Add("Gen" + maxGen); }
+            if (maxWidth > width) max.Add("x" + maxWidth);
+            if (max.Count > 0) notes.Add("max " + string.Join(" ", max.ToArray()));
+            return "Gen" + gen + " x" + width + (notes.Count > 0 ? " (" + string.Join(", ", notes.ToArray()) + ")" : "");
         }
 
         public static List<KeyValuePair<string, string>> Read()
         {
             var r = new List<KeyValuePair<string, string>>();
             if (!Available) return r;
-            uint v; int p; ulong reasons;
+            uint v; int p;
             if (nvmlDeviceGetTemperature(dev, 0, out v) == 0) r.Add(KV("GPU temperature", v + " °C"));
             if (nvmlDeviceGetPowerUsage(dev, out v) == 0)
             {
@@ -144,28 +228,27 @@ namespace IsItCooked
             if (nvmlDeviceGetFanSpeed(dev, out v) == 0) r.Add(KV("GPU fan", v + " %"));
             Mem m; if (nvmlDeviceGetMemoryInfo(dev, out m) == 0) r.Add(KV("GPU VRAM used", (m.used >> 20) + " / " + (m.total >> 20) + " MB"));
             if (nvmlDeviceGetPerformanceState(dev, out p) == 0) r.Add(KV("GPU P-state", "P" + p));
-            uint g, w;
-            if (nvmlDeviceGetCurrPcieLinkGeneration(dev, out g) == 0 && nvmlDeviceGetCurrPcieLinkWidth(dev, out w) == 0) r.Add(KV("GPU PCIe link", "Gen" + g + " x" + w + (g == 1 ? " (idle downclock is normal)" : "")));
-            try { if (nvmlDeviceGetCurrentClocksThrottleReasons(dev, out reasons) == 0) r.Add(KV("GPU limiters", Reasons(reasons))); }
-            catch (EntryPointNotFoundException) { }
+            // PCIe link and limit reasons come from State(): HwMonitor shows them always, not only without the sensor library.
             return r;
         }
 
-        static string Reasons(ulong x)
-        {
-            if (x == 0) return "none";
-            var s = new List<string>();
-            if ((x & 0x1) != 0) s.Add("idle");
-            if ((x & 0x4) != 0) s.Add("power cap");
-            if ((x & 0x8) != 0) s.Add("HW slowdown");
-            if ((x & 0x20) != 0) s.Add("SW thermal");
-            if ((x & 0x40) != 0) s.Add("HW thermal");
-            if ((x & 0x80) != 0) s.Add("power brake");
-            if ((x & 0x100) != 0) s.Add("display clock");
-            if (s.Count == 0) s.Add("0x" + x.ToString("x"));
-            return string.Join(", ", s.ToArray());
-        }
-
         static KeyValuePair<string, string> KV(string k, string v) { return new KeyValuePair<string, string>(k, v); }
+    }
+
+    /// <summary>One read of NVML for the first NVIDIA card. 0, null or -1: the driver didn't say.</summary>
+    public class NvmlState
+    {
+        /// <summary>The live PCIe link. Generation drops to 1 at idle; the lane count should stay at its maximum.</summary>
+        public int LinkGen, LinkWidth;
+        /// <summary>The most this card can use in this slot (NVML counts a slot wired x4 as 4).</summary>
+        public int MaxLinkGen, MaxLinkWidth;
+        /// <summary>Clock limit reasons bitmask; see <see cref="Nvml.LimitReasons"/>.</summary>
+        public ulong? Reasons;
+        /// <summary>GPU load in %.</summary>
+        public double? Load;
+        /// <summary>Power limit set by the user or a tuning app, the one in force, and the card's default, in W.</summary>
+        public double PowerLimitW, EnforcedPowerLimitW, DefaultPowerLimitW;
+        /// <summary>PCI bus number, to match the card with Windows' device list.</summary>
+        public int Bus = -1;
     }
 }

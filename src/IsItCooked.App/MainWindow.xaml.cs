@@ -78,6 +78,7 @@ namespace IsItCooked
             {
                 case PageIds.Crashes: Nav.Navigate(typeof(CrashesPage)); break;
                 case PageIds.Hardware: Nav.Navigate(typeof(HardwarePage)); pages.Get<HardwarePage>().SelectTab(PageIds.Tab(id)); break;
+                case PageIds.Drivers: Nav.Navigate(typeof(DriversPage)); break;
                 case PageIds.Tests: Nav.Navigate(typeof(TestsPage)); pages.Get<TestsPage>().SelectTab(PageIds.Tab(id)); break;
                 case PageIds.Settings: Nav.Navigate(typeof(SettingsPage)); break;
                 case PageIds.About: Nav.Navigate(typeof(AboutPage)); break;

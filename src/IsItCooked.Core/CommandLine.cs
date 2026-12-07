@@ -37,7 +37,10 @@ namespace IsItCooked
                     var ev = EventScanner.Scan(365);
                     var dumps = Directory.Exists(@"C:\Windows\Minidump") ? Directory.GetFiles(@"C:\Windows\Minidump", "*.dmp").Select(DumpAnalyzer.Analyze).ToList() : new System.Collections.Generic.List<DumpInfo>();
                     foreach (var f in SystemInfo.Findings(ev, Drives.List(), dumps))
-                        Console.WriteLine("[{0,-7}] {1,-9} {2}{3}", f.Icon, f.Area, f.Title, string.IsNullOrEmpty(f.Detail) ? "" : Environment.NewLine + "                    " + f.Detail);
+                    {
+                        Console.WriteLine("[{0,-7}] {1,-9} {2}", f.Icon, f.Area, f.Title);
+                        foreach (var line in HealthReport.Describe(f)) Console.WriteLine("                    " + line);
+                    }
                     return 0;
                 case "--drives":
                     foreach (var r in Drives.List())

@@ -208,5 +208,87 @@ namespace IsItCooked.Tests
             Assert.AreEqual("2026-12-06 20:01:02,61.25,3", lines[1]);
             Assert.AreEqual("2026-12-06 20:01:03,,4", lines[2]);
         }
+
+        const string Rtx = "NVIDIA GeForce RTX 4080 SUPER";
+
+        static List<Reading> WithLink(NvmlState s)
+        {
+            var list = new List<Reading> { R("GPU", Rtx, "Temperature", "GPU Core", 34, "°C") };
+            list.AddRange(HwMonitor.NvmlLinkReadings(s, Rtx, list));
+            return list;
+        }
+
+        [TestMethod]
+        public void GpuTabShowsLinkAndLimitsAsText()
+        {
+            var rows = HardwareSnapshot.From(WithLink(new NvmlState { LinkGen = 1, LinkWidth = 16, MaxLinkGen = 4, MaxLinkWidth = 16, Reasons = 0x1 }), new List<int[]>()).RowsFor("GPU");
+            CollectionAssert.AreEqual(new[] { "GPU Core", "Limited by", "PCIe link" }, rows.Select(r => r.Name).ToArray(), "the numbers for the CSV stay out of the table");
+            Assert.AreEqual("Idle", rows[1].Fmt(rows[1].Value));
+            Assert.AreEqual("Gen1 x16 (idle)", rows[2].Fmt(rows[2].Value), "every card drops to Gen1 at idle: not a fault");
+
+            var busy = HardwareSnapshot.From(WithLink(new NvmlState { LinkGen = 1, LinkWidth = 16, MaxLinkGen = 4, MaxLinkWidth = 16, Reasons = 0x4 }), new List<int[]>()).RowsFor("GPU");
+            var link = busy.Single(r => r.Name == "PCIe link");
+            Assert.AreEqual("Gen1 x16 (max Gen4)", link.Fmt(link.Value), "slow while not idle");
+
+            Assert.AreEqual("Gen4 x16", Nvml.LinkText(4, 16, 4, 16));
+            Assert.AreEqual("Gen4 x16", Nvml.LinkText(4, 16, 4, 16, true));
+            Assert.AreEqual("Gen1 x16 (idle)", Nvml.LinkText(1, 16, 4, 16, true));
+            Assert.AreEqual("Gen1 x16 (max Gen4)", Nvml.LinkText(1, 16, 4, 16));
+            Assert.AreEqual("Gen4 x8 (max x16)", Nvml.LinkText(4, 8, 4, 16));
+            Assert.AreEqual("Gen1 x8 (idle, max x16)", Nvml.LinkText(1, 8, 4, 16, true), "fewer lanes still shows");
+            Assert.AreEqual("Gen1 x4 (max Gen4 x16)", Nvml.LinkText(1, 4, 4, 16));
+            Assert.AreEqual("None", Nvml.LimitText(0));
+            Assert.AreEqual("Power limit, Temperature", Nvml.LimitText(0x24));
+            Assert.AreEqual("Overheating", Nvml.LimitText(0x48), "hardware slowdown is implied");
+            Assert.AreEqual("Reliability", Nvml.LimitText(0x400));
+            Assert.AreEqual("Other", Nvml.LimitText(0x1000));
+        }
+
+        [TestMethod]
+        public void LinkAndLimitsAreAddedOnce()
+        {
+            Assert.AreEqual(0, HwMonitor.NvmlLinkReadings(new NvmlState(), Rtx, null).Count, "NVML gave nothing");
+            var lib = new List<Reading>
+            {
+                new Reading { Category = "GPU", Device = Rtx, Type = "Info", Name = "GPU PCIe Link Width", Unit = "x16" },
+                new Reading { Category = "GPU", Device = Rtx, Type = "Info", Name = "GPU Limited by", Unit = "Power" },
+            };
+            Assert.AreEqual(0, HwMonitor.NvmlLinkReadings(new NvmlState { LinkGen = 4, LinkWidth = 16, Reasons = 0 }, Rtx, lib).Count, "the library already has them");
+            var other = HwMonitor.NvmlLinkReadings(new NvmlState { LinkGen = 4, LinkWidth = 16, Reasons = 0 }, "Another card", lib);
+            Assert.AreEqual(2, other.Count(r => !r.RecordOnly), "another card's readings don't count");
+        }
+
+        [TestMethod]
+        public void CsvRecordsLanesAndLimitsAsNumbers()
+        {
+            var w = new StringWriter();
+            using (var csv = new SensorCsv(w))
+            {
+                csv.Write(WithLink(new NvmlState { LinkGen = 1, LinkWidth = 16, MaxLinkGen = 4, MaxLinkWidth = 16, Reasons = 0x1 }), new DateTime(2026, 12, 6, 20, 1, 2));
+                csv.Write(WithLink(new NvmlState { LinkGen = 4, LinkWidth = 8, MaxLinkGen = 4, MaxLinkWidth = 16, Reasons = 0x24 }), new DateTime(2026, 12, 6, 20, 1, 3));
+            }
+            var lines = w.ToString().Split(new[] { Environment.NewLine }, StringSplitOptions.RemoveEmptyEntries);
+            var head = lines[0].Split(',').ToList();
+            Func<string, int> col = name => head.FindIndex(h => h == "\"" + Rtx + " / " + name + " ()\"");
+            var idle = lines[1].Split(','); var load = lines[2].Split(',');
+            Assert.AreEqual("1", idle[col("PCIe gen")]);
+            Assert.AreEqual("16", idle[col("PCIe lanes")]);
+            Assert.AreEqual("4", load[col("PCIe gen")]);
+            Assert.AreEqual("8", load[col("PCIe lanes")]);
+            Assert.AreEqual("1", idle[col("Limited by: Idle")]);
+            Assert.AreEqual("0", load[col("Limited by: Idle")]);
+            Assert.AreEqual("1", load[col("Limited by: Power limit")]);
+            Assert.AreEqual("1", load[col("Limited by: Temperature")]);
+            Assert.AreEqual(Nvml.LimitReasons.Length, head.Count(h => h.Contains("/ Limited by: ")), "one 0/1 column per reason");
+            Assert.IsFalse(head.Any(h => h.Contains("/ PCIe link") || h.Contains("/ Limited by ")), "the text rows have no number");
+        }
+
+        [TestMethod]
+        public void HistoryLeavesOutRecordOnlyReadings()
+        {
+            var h = new SensorHistory();
+            h.Add(WithLink(new NvmlState { LinkGen = 4, LinkWidth = 16, Reasons = 0 }));
+            Assert.AreEqual(1, h.Count, "only GPU Core can be graphed");
+        }
     }
 }

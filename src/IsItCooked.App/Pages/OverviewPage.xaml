@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- The verdict for the chosen time range: how many things to fix, a note when crashes stopped or started after a change,
-     the crash timeline, six cards, the problems and warnings (details on click), and a summary of the PC. -->
+     the crash timeline, six cards, the problems and warnings (details, steps and buttons on click), and a summary of the PC. -->
 <Page x:Class="IsItCooked.Pages.OverviewPage"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -46,47 +46,13 @@
         <c:StatusCard Margin="0,0,12,12" />
       </UniformGrid>
 
-      <!-- Problems and warnings only; a click shows what it means and what to do. Hidden when there are none. -->
+      <!-- Problems and warnings only; a click shows what it means, the steps and the buttons. Hidden when there are none. -->
       <StackPanel x:Name="FoundSection">
         <TextBlock Text="What we found" Style="{StaticResource SectionTitle}" />
         <Border Style="{StaticResource Panel}" Padding="12">
           <StackPanel>
             <TextBlock x:Name="NothingYet" Text="Scanning..." Style="{StaticResource Muted}" Margin="4" />
-            <ItemsControl x:Name="FindingsList" Focusable="False">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <Expander Style="{StaticResource Disclosure}" AutomationProperties.Name="{Binding Title}">
-                    <Expander.Header>
-                      <Grid>
-                        <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="26" />
-                          <ColumnDefinition Width="*" />
-                          <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <ui:SymbolIcon Symbol="{Binding Tone, Converter={StaticResource ToneSymbol}}" FontSize="16" VerticalAlignment="Center"
-                                       Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}" />
-                        <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <ui:SymbolIcon Grid.Column="2" FontSize="12" Margin="8,0,2,0" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}">
-                          <ui:SymbolIcon.Style>
-                            <Style TargetType="ui:SymbolIcon">
-                              <Setter Property="Symbol" Value="ChevronDown20" />
-                              <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsExpanded, RelativeSource={RelativeSource AncestorType=Expander}}" Value="True">
-                                  <Setter Property="Symbol" Value="ChevronUp20" />
-                                </DataTrigger>
-                              </Style.Triggers>
-                            </Style>
-                          </ui:SymbolIcon.Style>
-                        </ui:SymbolIcon>
-                      </Grid>
-                    </Expander.Header>
-                    <TextBlock Text="{Binding Detail}" Margin="26,2,0,0" Style="{StaticResource Muted}" FontSize="13" />
-                  </Expander>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <c:FindingList x:Name="FindingsList" />
           </StackPanel>
         </Border>
       </StackPanel>

@@ -40,6 +40,7 @@
         <ui:NavigationViewItem x:Name="OverviewItem" Content="Overview" Icon="{ui:SymbolIcon Home24}" TargetPageType="{x:Type pages:OverviewPage}" />
         <ui:NavigationViewItem Content="Crashes &amp; errors" Icon="{ui:SymbolIcon ErrorCircle24}" TargetPageType="{x:Type pages:CrashesPage}" />
         <ui:NavigationViewItem Content="Hardware" Icon="{ui:SymbolIcon DeveloperBoard24}" TargetPageType="{x:Type pages:HardwarePage}" />
+        <ui:NavigationViewItem Content="BIOS &amp; drivers" Icon="{ui:SymbolIcon WrenchScrewdriver24}" TargetPageType="{x:Type pages:DriversPage}" />
         <ui:NavigationViewItem Content="Stability tests" Icon="{ui:SymbolIcon Beaker24}" TargetPageType="{x:Type pages:TestsPage}" />
       </ui:NavigationView.MenuItems>
 

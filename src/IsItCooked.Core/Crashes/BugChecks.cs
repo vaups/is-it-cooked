@@ -71,5 +71,26 @@ namespace IsItCooked
             if (hints.TryGetValue(code & 0x0FFFFFFF, out h)) return h;
             return null;
         }
+
+        static readonly uint[] GpuCodes = { 0x113, 0x116, 0x117, 0x119, 0x141, 0x193, 0x1A8, 0x1B0, 0x1B8 };
+        static readonly uint[] MemoryCodes = { 0x19, 0x1A, 0x4E, 0x50, 0xC2, 0x109, 0x12B, 0x139, 0x13A };
+        static readonly uint[] StorageCodes = { 0x24, 0x7A, 0x7B, 0xEF, 0xF4, 0x154 };
+        static readonly uint[] HardwareCodes = { 0x7F, 0x101, 0x124, 0x1C8, 0x20001 };
+
+        /// <summary>The usual suspect for a stop code, which decides the steps a blue screen gets. Unknown codes count as a driver problem.</summary>
+        public static CrashCause Cause(uint code)
+        {
+            foreach (uint c in new[] { code, code & 0x0FFFFFFF })
+            {
+                if (System.Array.IndexOf(GpuCodes, c) >= 0) return CrashCause.Gpu;
+                if (System.Array.IndexOf(MemoryCodes, c) >= 0) return CrashCause.Memory;
+                if (System.Array.IndexOf(StorageCodes, c) >= 0) return CrashCause.Storage;
+                if (System.Array.IndexOf(HardwareCodes, c) >= 0) return CrashCause.Hardware;
+            }
+            return CrashCause.Driver;
+        }
     }
+
+    /// <summary>What a stop code usually comes from.</summary>
+    public enum CrashCause { Driver, Gpu, Memory, Storage, Hardware }
 }

@@ -16,6 +16,11 @@
       <TextBlock x:Name="Missing" Foreground="{x:Static c:Brand.Warn}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,8" Visibility="Collapsed"
                  ToolTip="HWiNFO64 with Shared Memory Support also works." />
 
+      <!-- GPU tab: the scan's GPU problems and warnings (slow slot, power limit, crashes), as on the Overview. -->
+      <Border x:Name="FoundPanel" Style="{StaticResource Panel}" Padding="12" Margin="0,8,12,4" Visibility="Collapsed">
+        <c:FindingList x:Name="FindingsList" />
+      </Border>
+
       <WrapPanel x:Name="Tiles" Margin="0,8,0,0" />
 
       <Border Style="{StaticResource Panel}" Margin="0,4,12,0">

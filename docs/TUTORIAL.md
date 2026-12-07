@@ -38,7 +38,7 @@ Each card checks one thing:
 | **Temperatures** | CPU, GPU and drive temperatures right now |
 | **Windows setup** | Old BIOS, risky "tweaks", too many hardware tools fighting each other |
 
-Under the cards, **What we found** lists only what needs fixing, worst first. Click one for the details.
+Under the cards, **What we found** lists only what needs fixing, worst first. Click one for the details: what it means, numbered steps to fix it, and buttons. A button may open the official driver or support page in your browser, copy a command for you to paste into PowerShell (run as administrator), or open the right page of the app, such as the Memory test. Nothing opens or runs until you click. **Save full report** writes the same steps and links into the text file.
 
 **Pick a time range.** The app looks at the last 180 days unless you change it. Use the range box at the top to pick 24 hours, 7, 30 or 90 days, **All time** (everything Windows still has), or **Since a date...**. When the app can date your GPU driver, BIOS or last Windows upgrade, the list also has choices like **Since NVIDIA driver 581.80 (Nov 20)**. The verdict, cards and findings are worked out again for the range you pick, and a note such as "12 older hidden" says what's left out. The Crashes & errors page and the saved report use the same range, and the app remembers it.
 
@@ -57,7 +57,7 @@ Try these in order. Most problems are fixed by the first one or two.
 | **Hardware errors** | Undo overclocks, update the BIOS, then run the CPU and Memory tests. These errors almost always mean hardware or overclock instability. |
 | **Drives** | Free up space so 10–15% stays free. Back up right away if a drive's health isn't "Healthy". If a drive says "only admins can write here", see [Drive tests](#drive-tests). |
 | **Temperatures** | Clean the dust out, check that all fans spin, and improve case airflow. Old thermal paste can be replaced. |
-| **Windows setup** | Update the BIOS from your motherboard maker's site. Keep one monitoring tool and one RGB tool, and uninstall the rest. |
+| **Windows setup** | Update the BIOS from your motherboard maker's site (see [BIOS & drivers](#bios--drivers)). Keep one monitoring tool and one RGB tool, and uninstall the rest. |
 
 The **Crashes & errors** page shows each event with its date, for the same time range as the Overview. Click one to see details. Its timeline works like the Overview's: click a bar to jump to that day's events.
 
@@ -100,6 +100,32 @@ Rough guide for temperatures under heavy load (check your model's specs; some ru
 | GPU hot spot / memory | under ~95 °C | 100 °C+ |
 | NVMe SSD | under ~60 °C | 70 °C+ (it will slow down to protect itself) |
 | Hard drive | under ~45 °C | 50 °C+ |
+
+### Is the graphics card held back?
+
+Every scan also checks for four common reasons a graphics card runs slower than it should. If one is found, it shows in **What we found** and at the top of the **GPU** tab:
+
+- **Screen on motherboard**: the monitor cable is in the motherboard's port, so games run on the processor's built-in graphics. Move it to the graphics card.
+- **GPU at x4 (can do x16)**: the card has fewer PCIe lanes (data lanes to the motherboard) than it can use. It's in a slower slot, not pushed all the way in, or on a riser cable. Skipped while the card is busy, and for AMD cards and laptops, which use fewer lanes on purpose.
+- **On battery**: a laptop's graphics card runs much slower without the charger.
+- **Power limit 80%**: an NVIDIA card's power limit was turned down, usually in a tuning app such as MSI Afterburner.
+
+On NVIDIA cards the **GPU** tab's sensor list also shows two rows:
+
+- **PCIe link**: the speed and lanes right now, for example `Gen4 x16`. At idle every NVIDIA card drops to Gen1 to save power, so `Gen1 x16 (idle)` is normal. Fewer lanes than the card can use reads like `Gen4 x8 (max x16)`.
+- **Limited by**: what's capping the clock right now, such as **Power limit**, **Temperature** or **Idle**. Under a full game load **Power limit** or **Reliability** is normal; **Temperature** or **Overheating** means it needs better cooling.
+
+**Record** saves both as numbers too (`PCIe gen`, `PCIe lanes`, and a 0/1 column for each **Limited by** reason), so you can see them in Excel next to clocks and temperatures.
+
+### BIOS & drivers
+
+This page lists your board (or, for laptops and prebuilt PCs, the model), the BIOS version and date, and the GPU and chipset driver versions with their dates.
+
+Next to the BIOS it says **Update optional** or **Update suggested**. Point at it to see why: a BIOS over 9 months old, or hardware errors and blue screens that BIOS updates often fix, make it suggested.
+
+**BIOS downloads** opens your maker's BIOS page for your exact board or model in your browser. Where the maker's site can't be opened at the exact model, it opens their support search with your model filled in. Point at the button to see which site it opens. For Dell PCs it uses the service tag, so Dell's page shows your exact PC; the tag is read only when you click and isn't kept. The app never downloads or installs a BIOS itself.
+
+**How to update safely** has the steps for your kind of PC. Follow your maker's instructions, and never switch off while the update runs.
 
 ### Unlock every sensor
 

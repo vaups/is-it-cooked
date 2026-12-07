@@ -32,6 +32,9 @@ Any editor works. Visual Studio, VS Code with the C# Dev Kit, and Rider can all 
 |---|---|
 | `src/IsItCooked.Core/` | The engine, with no window. Everything below lives here and has unit tests where it can. |
 | `…Core/Findings/` | The rules behind the Overview cards and **What we found** |
+| `…Core/Recommendations/` | The steps and buttons for each finding (`Advice.cs`), and `LinkTable.cs`, the one reviewed list of every web page the app can open |
+| `…Core/Bios/` | The BIOS & drivers page: what the PC is, whether a BIOS update is worth it, and how to find the maker's BIOS page |
+| `…Core/Performance/` | The GPU quick checks: screens on the motherboard, PCIe slot width, battery and power limit |
 | `…Core/Events/` | Reads Windows event logs and error reports for crashes |
 | `…Core/Crashes/` | Crash dump parser and stop-code explanations |
 | `…Core/Changes/` | Dates GPU driver, BIOS and Windows updates (setup logs, registry, first-seen notes) and spots crashes that stopped or started after one |
@@ -51,7 +54,7 @@ Any editor works. Visual Studio, VS Code with the C# Dev Kit, and Rider can all 
 ## Code rules
 
 1. **.NET Framework 4.8, modern C#.** The app runs on the .NET Framework 4.8 that every Windows 10 and 11 PC already has, so nobody has to install a runtime. Current C# features are fine, but only APIs that exist in .NET Framework 4.8. New source files start with `// SPDX-License-Identifier: GPL-3.0-or-later`. A new library needs a GPL-3.0-compatible license (MIT, BSD, Apache-2.0 or MPL-2.0) and an entry in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); ask in an issue first.
-2. **Never change the user's system on your own, and never send anything about it.** Explain the fix and let the user apply it. The only allowed network access is the update check in `Updater.cs` (it downloads only when the user clicks **Update now**) and the user-requested PawnIO download in `PawnIo.cs`.
+2. **Never change the user's system on your own, and never send anything about it.** Explain the fix and let the user apply it. The only allowed network access is the update check in `Updater.cs` (it downloads only when the user clicks **Update now**) and the user-requested PawnIO download in `PawnIo.cs`. Web pages open in the browser, only on click, and only from `LinkTable.cs`: official vendor pages, no tracking parameters, each with the date someone last opened it.
 3. **Fail gracefully.** No admin rights, no NVIDIA GPU, no sensor driver, an old Windows build: the app must keep working and say what's missing, never crash.
 4. **Plain English in the UI.** Short sentences and no jargon without an explanation. Write "the GPU driver crashed", not "nvlddmkm raised 0xC0000005".
 5. **Fewest words possible.** Every word on screen has to earn its place:
@@ -79,12 +82,12 @@ Any editor works. Visual Studio, VS Code with the C# Dev Kit, and Rider can all 
 
 Then open the pages you changed. Some handy test switches:
 
-- `ISITCOOKED_PAGE=<page>` (environment variable) opens a page directly: `overview`, `crashes`, `hardware/cpu`, `hardware/gpu`, `hardware/memory`, `hardware/storage`, `hardware/power`, `hardware/fans`, `tests/cpu`, `tests/memory`, `tests/drive`, `settings` or `about`. The numbers from 1.x still work (0 Overview, 1 Crashes, 2-7 the hardware tabs, 8-10 the tests, 11 About).
+- `ISITCOOKED_PAGE=<page>` (environment variable) opens a page directly: `overview`, `crashes`, `hardware/cpu`, `hardware/gpu`, `hardware/memory`, `hardware/storage`, `hardware/power`, `hardware/fans`, `tests/cpu`, `tests/memory`, `tests/drive`, `settings`, `about` or `drivers`. The numbers from 1.x still work (0 Overview, 1 Crashes, 2-7 the hardware tabs, 8-10 the tests, 11 About).
 - `IsItCooked-Setup.exe /test:<folder> /dir:<folder>\inst` runs the real installer but puts shortcuts in `<folder>`, skips the *Settings > Apps* entry and the driver. Remove it again with `Uninstall.exe /uninstall /silent /test:<folder>`.
 - To try Limited mode on an admin account: `$env:__COMPAT_LAYER='RunAsInvoker'; .\dist\IsItCooked.exe`.
 - `ISITCOOKED_UPDATE_FEED=file:///C:/path/feed.json` makes the update check read a local file shaped like GitHub's [latest-release answer](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) instead of asking GitHub. Each asset needs `name`, `browser_download_url` and `digest` (`sha256:<hex>`). Only `file:` URLs work, for the feed and its downloads. To see the banner, build a copy with a lower version number and point it at a feed for your current build.
 - `IsItCookedCli.exe --update-check` shows what the update check finds. `--update-download` also downloads and verifies the file, but never runs it.
-- `.\build.ps1 -CheckLinks` opens every web link the app can show and reports any that are broken. It goes online, so it isn't part of the normal build.
+- `.\build.ps1 -CheckLinks` opens every web link the app can show (the BIOS pages filled with real models) and reports any that are broken. It goes online, so it isn't part of the normal build.
 
 If you can, test both **as administrator** and **without**.
 

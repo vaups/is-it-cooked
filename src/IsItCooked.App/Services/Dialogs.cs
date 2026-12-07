@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -36,6 +37,21 @@ namespace IsItCooked.Services
             var box = Box(title, text);
             box.CloseButtonText = "OK";
             await box.ShowDialogAsync(true, CancellationToken.None);
+        }
+    }
+
+    public static class ClipboardText
+    {
+        /// <summary>Puts text on the clipboard; false if it couldn't. Another app can hold the clipboard for a moment, so it tries a few times.</summary>
+        public static bool Copy(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            for (int i = 0; i < 5; i++)
+            {
+                try { Clipboard.SetDataObject(text, true); return true; }
+                catch (Exception) { Thread.Sleep(40); }
+            }
+            return false;
         }
     }
 

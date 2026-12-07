@@ -53,7 +53,7 @@ namespace IsItCooked.Pages
                 if (i >= 0) cards[i].Show(card);
             }
             var toFix = HealthSummary.ToFix(State.Findings);
-            FindingsList.ItemsSource = toFix.Select(f => new FindingView(f)).ToList();
+            FindingsList.Findings = toFix;
             NothingYet.Visibility = Visibility.Collapsed;
             FoundSection.Visibility = toFix.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
             Inventory.Text = State.Inventory.TrimEnd();
@@ -119,15 +119,6 @@ namespace IsItCooked.Pages
                 State.Status = "Saved to " + dlg.FileName;
             }
             catch (Exception ex) { State.Status = "Couldn't save: " + ex.Message; }
-        }
-
-        /// <summary>A finding as the list shows it (bindings need properties).</summary>
-        public sealed class FindingView
-        {
-            public FindingView(Finding f) { Title = f.Title; Detail = f.Detail ?? ""; Tone = Levels.ToTone(f.Level); }
-            public string Title { get; }
-            public string Detail { get; }
-            public Tone Tone { get; }
         }
     }
 }
