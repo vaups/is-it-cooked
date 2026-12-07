@@ -94,6 +94,33 @@ namespace IsItCooked
             }
         }
 
+        /// <summary>
+        /// The program whose window is in front: "cs2.exe". Empty when there is none (the lock screen) or it can't be read.
+        /// Asks Windows which window has the focus and whose it is; no process is opened. Cheap enough for every second.
+        /// </summary>
+        public string InFront()
+        {
+            int pid;
+            try
+            {
+                uint id;
+                IntPtr w = Native.GetForegroundWindow();
+                if (w == IntPtr.Zero || Native.GetWindowThreadProcessId(w, out id) == 0) return "";
+                pid = (int)id;
+            }
+            catch { return ""; }
+            lock (gate)
+            {
+                string name;
+                if (!names.TryGetValue(pid, out name))
+                {
+                    try { name = nameOf(pid); } catch { name = null; }
+                    names[pid] = name;
+                }
+                return name ?? "";
+            }
+        }
+
         /// <summary>The desktop draws all the time; it is never the game.</summary>
         static bool Ignored(string exe) { return string.Equals(exe, "dwm.exe", StringComparison.OrdinalIgnoreCase); }
 

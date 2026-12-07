@@ -39,6 +39,11 @@ namespace IsItCooked
         public double? CpuThread;
         /// <summary>NVML's clock limit reasons, as the bits in <see cref="GpuLimits"/>; null without an NVIDIA card.</summary>
         public ulong? Flags;
+        /// <summary>
+        /// The game's window was in front this second, so it counts as game time at any load: a capped game on a strong card
+        /// can run under <see cref="GpuCheck.CountedLoad"/>. Null when it wasn't read (a check from 2.1.0, a test).
+        /// </summary>
+        public bool? GameInFront;
 
         /// <summary>The limit reason was set this second. False when there are no flags.</summary>
         public bool Has(ulong flag) { return Flags.HasValue && (Flags.Value & flag) != 0; }

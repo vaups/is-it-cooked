@@ -25,12 +25,16 @@ namespace IsItCooked
         readonly GpuCheckInfo info;
         readonly DateTime started;
         readonly List<GpuSample> samples = new List<GpuSample>();
+        /// <summary>The program in front at each sample: null when not read, "" for none. Kept here, not in the file.</summary>
+        readonly List<string> fronts = new List<string>();
         int counted;
+        /// <summary>The game the samples were last marked for (<see cref="GpuSample.GameInFront"/>).</summary>
+        string countedFor;
         bool done, headerDone;
 
-        // Only a check made by Start has these: what it read from the PC, the programs using the GPU and the CPU counters.
+        // Only a check made by Start has these: what it read from the PC, the timer that reads the programs using the GPU (see
+        // FrontProgram and Leader) and the CPU counters.
         GpuCheckSetup setup;
-        GpuProcesses programs;
         Timer programTimer;
         CpuThreadCounters cpuCounters;
 
@@ -54,6 +58,11 @@ namespace IsItCooked
         public int? PcieMaxGen { get; set; }
         public int? PcieMaxLanes { get; set; }
 
+        /// <summary>The program whose window is in front ("cs2.exe", "" for none). Start sets it; null: not read.</summary>
+        internal Func<string> FrontProgram { get; set; }
+        /// <summary>The program using the GPU most so far: the game. Start sets it; the header's game wins when set.</summary>
+        internal Func<string> Leader { get; set; }
+
         /// <summary>
         /// Starts a check now. Reads what stays the same for the whole check (the card's name and IDs, driver, BIOS, NVML's
         /// maximum clock and power limit, the PCIe maximum) and starts watching which program uses the GPU. Never throws.
@@ -71,10 +80,14 @@ namespace IsItCooked
             DateTime begin = now + clock.Elapsed;   // recording starts once the setup has been read
             var r = new GpuCheckRecorder(new GpuCheckInfo { App = AppInfo.Version, Start = begin, Note = OneLine(note) }, begin)
             {
-                setup = setup, programs = programs, cpuCounters = cpu,
+                setup = setup, cpuCounters = cpu,
             };
             if (programs != null)
+            {
+                r.FrontProgram = programs.InFront;
+                r.Leader = () => programs.Top;
                 try { r.programTimer = new Timer(_ => programs.Sample(), null, ProgramReadMs, ProgramReadMs); } catch { }
+            }
             return r;
         }
 
@@ -106,8 +119,50 @@ namespace IsItCooked
                 if (samples.Count > 0 && t <= samples[samples.Count - 1].Time) t = samples[samples.Count - 1].Time + 1;
                 s.Time = t;
                 samples.Add(s);
-                if (GpuCheck.IsCounted(s)) counted++;
+                fronts.Add(Front());
+                string game = Game();
+                if (game != countedFor) Recount(game);
+                else
+                {
+                    Mark(samples.Count - 1, game);
+                    if (GpuCheck.IsCounted(s)) counted++;
+                }
             }
+        }
+
+        /// <summary>The game so far: the header's, else the program using the GPU most. "" when there's none yet.</summary>
+        string Game()
+        {
+            if (!string.IsNullOrEmpty(info.Game)) return info.Game;
+            if (Leader == null) return "";
+            try { return Leader() ?? ""; } catch { return ""; }
+        }
+
+        string Front()
+        {
+            if (FrontProgram == null) return null;
+            try { return FrontProgram() ?? ""; } catch { return ""; }
+        }
+
+        /// <summary>
+        /// Marks every sample for this game and counts the game time again. The program using the GPU most can change while
+        /// recording (the browser leads until the game has run a while), so the seconds in front are only final at the end.
+        /// </summary>
+        void Recount(string game)
+        {
+            countedFor = game;
+            counted = 0;
+            for (int i = 0; i < samples.Count; i++)
+            {
+                Mark(i, game);
+                if (GpuCheck.IsCounted(samples[i])) counted++;
+            }
+        }
+
+        void Mark(int i, string game)
+        {
+            string front = fronts[i];
+            samples[i].GameInFront = front == null ? (bool?)null : game.Length > 0 && string.Equals(front, game, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Stops it now (the Stop button). Safe to call twice.</summary>
@@ -121,7 +176,8 @@ namespace IsItCooked
             done = true;
             info.End = now;
             if (programTimer != null) { try { programTimer.Dispose(); } catch { } programTimer = null; }
-            if (programs != null && string.IsNullOrEmpty(info.Game)) info.Game = programs.Top;
+            if (string.IsNullOrEmpty(info.Game)) info.Game = Game();
+            Recount(info.Game);
             if (cpuCounters != null) { cpuCounters.Dispose(); cpuCounters = null; }
         }
 

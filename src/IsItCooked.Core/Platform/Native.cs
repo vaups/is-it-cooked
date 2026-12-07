@@ -38,6 +38,9 @@ namespace IsItCooked
         [DllImport("kernel32.dll", SetLastError = true)] public static extern unsafe bool ReadFile(SafeFileHandle h, byte* buf, uint len, out uint done, IntPtr ov);
         [DllImport("kernel32.dll", SetLastError = true)] public static extern bool FlushFileBuffers(SafeFileHandle h);
 
+        [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+
         public static MEMORYSTATUSEX Memory()
         {
             var m = new MEMORYSTATUSEX();

@@ -212,8 +212,52 @@ namespace IsItCooked.Tests
             Assert.AreEqual(97, p.Load);
             Assert.AreEqual(70, p.TempC);
             Assert.IsTrue(r.TooShort);
+            Assert.IsNull(r.Samples[0].GameInFront, "made by hand, not by Start: the window in front isn't read");
             r.Add(Lhm(97), Rtx, T0.AddSeconds(280));
             Assert.IsFalse(r.TooShort);
+        }
+
+        [TestMethod]
+        public void SecondsWithTheGameInFrontCountAtAnyLoad()
+        {
+            string front = "chrome.exe", leader = "chrome.exe";
+            var r = new GpuCheckRecorder(new GpuCheckInfo { Gpu = Rtx }, T0) { FrontProgram = () => front, Leader = () => leader };
+            for (int i = 1; i <= 60; i++) r.Add(Lhm(12), Rtx, T0.AddSeconds(i));      // the browser, before the game
+            Assert.AreEqual(60, r.Progress.CountedSeconds, "the browser leads, so it's the game so far");
+            front = "cs2.exe";
+            for (int i = 61; i <= 120; i++) r.Add(Lhm(18), Rtx, T0.AddSeconds(i));    // a capped game; the browser still leads
+            Assert.AreEqual(60, r.Progress.CountedSeconds);
+            leader = "cs2.exe";
+            for (int i = 121; i <= 300; i++) r.Add(Lhm(18), Rtx, T0.AddSeconds(i));
+            Assert.AreEqual(240, r.Progress.CountedSeconds, "the game leads: its earlier seconds count, the browser's don't");
+            Assert.IsFalse(r.TooShort);
+            front = "IsItCooked.exe";
+            for (int i = 301; i <= 320; i++) r.Add(Lhm(18), Rtx, T0.AddSeconds(i));   // back in the app to press Stop
+            front = null;
+            r.Add(Lhm(18), Rtx, T0.AddSeconds(321));                                   // nothing in front (the lock screen)
+            r.Stop(T0.AddSeconds(322));
+
+            Assert.AreEqual("cs2.exe", r.Info.Game);
+            Assert.AreEqual(240, r.Progress.CountedSeconds);
+            var s = r.Samples;
+            Assert.IsFalse(s[0].GameInFront.Value);
+            Assert.IsTrue(s[100].GameInFront.Value);
+            Assert.IsFalse(s[310].GameInFront.Value);
+            Assert.IsFalse(s.Last().GameInFront.Value);
+            Assert.AreEqual(240, GpuCheck.Analyze(r.ToFile()).CountedSeconds);
+        }
+
+        [TestMethod]
+        public void TheHeadersGameDecidesWhatsInFront()
+        {
+            var r = new GpuCheckRecorder(new GpuCheckInfo { Gpu = Rtx, Game = "eldenring.exe" }, T0)
+            {
+                FrontProgram = () => "eldenring.exe", Leader = () => { throw new InvalidOperationException(); },
+            };
+            for (int i = 1; i <= 200; i++) r.Add(Lhm(10), Rtx, T0.AddSeconds(i));
+            r.Stop(T0.AddSeconds(201));
+            Assert.AreEqual("eldenring.exe", r.Info.Game);
+            Assert.AreEqual(200, r.Progress.CountedSeconds);
         }
 
         [TestMethod]

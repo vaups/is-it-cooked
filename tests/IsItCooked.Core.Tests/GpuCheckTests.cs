@@ -125,6 +125,46 @@ namespace IsItCooked.Tests
         }
 
         [TestMethod]
+        public void TheGameInFrontCountsAtAnyLoad()
+        {
+            var s = new GpuSample { Load = 18 };
+            Assert.IsFalse(GpuCheck.IsCounted(s), "not read (a check from 2.1.0): 30% load or nothing");
+            s.GameInFront = false;
+            Assert.IsFalse(GpuCheck.IsCounted(s));
+            s.GameInFront = true;
+            Assert.IsTrue(GpuCheck.IsCounted(s));
+            s.Flags = GpuLimits.Idle;
+            Assert.IsFalse(GpuCheck.IsCounted(s), "in front but idle: a pause or loading screen");
+            Assert.IsTrue(GpuCheck.IsCounted(new GpuSample { Load = 30, GameInFront = false }), "30% counts whatever is in front");
+            Assert.IsFalse(GpuCheck.IsCounted(new GpuSample { GameInFront = true }), "no load reading");
+        }
+
+        [TestMethod]
+        public void ACappedGameOnAStrongCardIsAFrameCapNotTooShort()
+        {
+            // 10 min capped at 60 fps (18% load) with the game in front, 5 min on the desktop, 2 min paused in the game.
+            var r = GpuCheck.Analyze(Nvidia(), Check(1020, (s, i) =>
+            {
+                s.Load = i < 600 ? 18 : 12; s.ClockMhz = 2400; s.PowerW = 90; s.CpuThread = 40; s.Flags = 0; s.PcieGen = 1;
+                s.GameInFront = i < 600 || i >= 900;
+                if (i >= 900) { s.Load = 3; s.Flags = GpuLimits.Idle; }
+            }));
+            Assert.IsFalse(r.TooShort);
+            Assert.AreEqual(600, r.CountedSeconds);
+            Assert.IsTrue(r.Counted[599]);
+            Assert.IsFalse(r.Counted[700]);
+            Assert.IsFalse(r.Counted[950]);
+            CollectionAssert.AreEqual(new[] { GpuVerdictKind.FrameCap }, Kinds(r));
+            Assert.AreEqual("Frame cap or V-Sync on", r.Main.Title);
+            Assert.AreEqual(18, r.Stats.Load.Value, 0.01);
+            Assert.IsNull(r.Stats.SlowLinkShare, "the link is only judged at 50% load or more");
+
+            // The same check from 2.1.0, without the reading: too short.
+            var old = GpuCheck.Analyze(Nvidia(), Check(1020, (s, i) => { s.Load = 18; s.Flags = 0; }));
+            Assert.IsTrue(old.TooShort);
+        }
+
+        [TestMethod]
         public void NullAndEmptyAreHandled()
         {
             var r = GpuCheck.Analyze(null, null);

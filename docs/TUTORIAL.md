@@ -139,7 +139,7 @@ On NVIDIA cards the **GPU** tab's sensor list also shows two rows:
 The quick checks above look at the PC sitting still. The **GPU check** watches the graphics card while you play and says what held it back.
 
 1. Open **Stability tests > GPU**. Type a note if you like (the map and settings), then click **Start**.
-2. Play for 5 minutes or more. It keeps recording when you switch to the game or another page, and stops by itself after 60 minutes. Only seconds with the GPU at 30% load or more count, so menus and loading screens don't.
+2. Play for 5 minutes or more. It keeps recording when you switch to the game or another page, and stops by itself after 60 minutes. Seconds count while the game is in front or the GPU is at 30% load or more, so time on the desktop doesn't.
 3. Click **Stop**. You get a line of numbers (`21 min · GPU 96% · 2,610 of 2,640 MHz · 74 °C (hot spot 86 °C) · 310 of 320 W · VRAM 9.1 of 16 GB`), what held the card back, worst first, and charts of the whole check.
 
 | Verdict | What it means | What to try |

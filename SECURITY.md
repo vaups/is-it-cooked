@@ -37,7 +37,7 @@ The command-line switches `--update-check`, `--update-download` and `--get-pawni
 | Each GPU driver and BIOS version it has seen, with the date | `HKEY_CURRENT_USER\Software\IsItCooked\Seen` | During a scan, when it first sees one. This is how it can date a BIOS update. |
 | Reports | Where you choose (Documents by default), `IsItCooked-report-<date>-<time>.txt` | When you click **Save report** |
 | Sensor recordings | Documents, `IsItCooked-sensors-<date>-<time>.csv` | While **Record** is on |
-| GPU checks: one sensor reading a second, the GPU's name, driver and BIOS version, the game's exe name (`cs2.exe`) and your note | `%LOCALAPPDATA%\IsItCooked\GpuChecks`, one CSV file per check. The newest 50 are kept, plus any you pin. | When a GPU check stops (Stability tests > GPU, or `--gpu-check`), and when you pin, note or delete one |
+| GPU checks: one sensor reading a second and whether the game was in front, the GPU's name, driver and BIOS version, the game's exe name (`cs2.exe`) and your note | `%LOCALAPPDATA%\IsItCooked\GpuChecks`, one CSV file per check. The newest 50 are kept, plus any you pin. | When a GPU check stops (Stability tests > GPU, or `--gpu-check`), and when you pin, note or delete one |
 | An exported GPU check | Documents, `IsItCooked-gpu-check-<date>-<time>.csv` | When you click **Export** |
 | Drive test data | `IsItCooked_disktest.tmp` at the root of the tested drive (`%TEMP%` for the Windows drive) | During a drive test; deleted when it ends |
 | PawnIO installer | `%TEMP%\IsItCooked\PawnIO_setup.exe` | When you ask for the driver; deleted if the signature check fails |
@@ -48,7 +48,7 @@ The command-line switches `--update-check`, `--update-download` and `--get-pawni
 
 The uninstaller removes the app, its shortcuts, the *Settings > Apps* entry, `HKEY_CURRENT_USER\Software\IsItCooked`, the GPU checks in `%LOCALAPPDATA%\IsItCooked`, the PawnIO installer and `%TEMP%\IsItCooked\update`. It keeps your reports, recordings, exported checks and CS2 files.
 
-GPU checks are never sent anywhere. **Open file...** shows someone else's check and only reads it: the file is never changed, run or added to your list, and its note is shown as plain text. To find the game, a check reads Windows' GPU usage counters and the process list, every 5 seconds while it records; it never opens the game's process. PawnIO stays installed: remove it in *Settings > Apps*.
+GPU checks are never sent anywhere. **Open file...** shows someone else's check and only reads it: the file is never changed, run or added to your list, and its note is shown as plain text. While it records, a check reads Windows' GPU usage counters and the process list every 5 seconds to find the game, and which program's window is in front every second; it never opens the game's process. PawnIO stays installed: remove it in *Settings > Apps*.
 
 To date driver and Windows updates the app also reads Windows' own records (event logs, `C:\Windows\INF\setupapi.dev*.log`, the installed-updates list and the registry). It only reads them.
 

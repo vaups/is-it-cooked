@@ -55,7 +55,7 @@ namespace IsItCooked.Pages
         public GpuCheckTab()
         {
             InitializeComponent();
-            GameTile.ToolTip = "Seconds with GPU load " + GpuCheck.CountedLoad.ToString("0", En) + "%+";
+            GameTile.ToolTip = "Seconds with the game in front, or GPU load " + GpuCheck.CountedLoad.ToString("0", En) + "%+";
             Sensors.GpuCheckUpdated += r => ShowProgress();
             Sensors.GpuCheckFinished += OnFinished;
             State.GpuChecksChanged += OnChecksChanged;

@@ -13,7 +13,10 @@ namespace IsItCooked
     /// </summary>
     public static class GpuCheck
     {
-        /// <summary>A second counts as game time from this GPU load, so the desktop doesn't skew the result. To be tuned.</summary>
+        /// <summary>
+        /// A second counts as game time from this GPU load, so the desktop doesn't skew the result; also under it while the
+        /// game's window is in front (<see cref="GpuSample.GameInFront"/>). To be tuned.
+        /// </summary>
         public const double CountedLoad = 30;
         /// <summary>Under this much game time a check isn't saved: "Too short. Play for 5+ min."</summary>
         public const int MinCountedSeconds = 180;
@@ -72,10 +75,14 @@ namespace IsItCooked
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-        /// <summary>The second is game time. The one rule the recorder, the analysis and the charts share.</summary>
+        /// <summary>
+        /// The second is game time: the GPU at <see cref="CountedLoad"/> or more, or the game in front and the card not idle
+        /// (a frame cap can keep a strong card far under 30%). The one rule the recorder, the analysis and the charts share.
+        /// </summary>
         public static bool IsCounted(GpuSample s)
         {
-            return s != null && s.Load.HasValue && s.Load.Value >= CountedLoad;
+            if (s == null || !s.Load.HasValue) return false;
+            return s.Load.Value >= CountedLoad || (s.GameInFront == true && !s.Has(GpuLimits.Idle));
         }
 
         public static GpuCheckResult Analyze(GpuCheckFile check)

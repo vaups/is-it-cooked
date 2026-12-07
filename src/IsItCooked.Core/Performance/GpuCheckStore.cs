@@ -28,7 +28,7 @@ namespace IsItCooked
         public const long MaxFileBytes = 5L * 1024 * 1024;
 
         const string Title = "# Is It Cooked? GPU check";
-        const string Columns = "time,counted,load,clock,maxclock,temp,hotspot,power,powerlimit,vram,vramtotal,pciegen,pcielanes,pciemaxgen,pciemaxlanes,cputhread,flags";
+        const string Columns = "time,counted,load,clock,maxclock,temp,hotspot,power,powerlimit,vram,vramtotal,pciegen,pcielanes,pciemaxgen,pciemaxlanes,cputhread,flags,gamefront";
         const string DateFormat = "yyyy-MM-dd HH:mm:ss";
         static readonly string[] DateFormats = { DateFormat, "yyyy-MM-ddTHH:mm:ss" };
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -92,7 +92,7 @@ namespace IsItCooked
                 w.WriteLine(string.Join(",", s.Time.ToString(Inv), GpuCheck.IsCounted(s) ? "1" : "0",
                     Num(s.Load), Num(s.ClockMhz), Num(s.MaxClockMhz), Num(s.TempC), Num(s.HotSpotC), Num(s.PowerW), Num(s.PowerLimitW),
                     Num(s.VramUsedMb), Num(s.VramTotalMb), Num(s.PcieGen), Num(s.PcieLanes), Num(s.PcieMaxGen), Num(s.PcieMaxLanes),
-                    Num(s.CpuThread), s.Flags.HasValue ? s.Flags.Value.ToString(Inv) : ""));
+                    Num(s.CpuThread), s.Flags.HasValue ? s.Flags.Value.ToString(Inv) : "", s.GameInFront.HasValue ? (s.GameInFront.Value ? "1" : "0") : ""));
             }
         }
 
@@ -210,7 +210,8 @@ namespace IsItCooked
                 Cell(c, columns, "powerlimit", out s.PowerLimitW) && Cell(c, columns, "vram", out s.VramUsedMb) && Cell(c, columns, "vramtotal", out s.VramTotalMb) &&
                 Cell(c, columns, "pciegen", out s.PcieGen) && Cell(c, columns, "pcielanes", out s.PcieLanes) &&
                 Cell(c, columns, "pciemaxgen", out s.PcieMaxGen) && Cell(c, columns, "pciemaxlanes", out s.PcieMaxLanes) &&
-                Cell(c, columns, "cputhread", out s.CpuThread) && Cell(c, columns, "flags", out s.Flags);
+                Cell(c, columns, "cputhread", out s.CpuThread) && Cell(c, columns, "flags", out s.Flags) &&
+                Cell(c, columns, "gamefront", out s.GameInFront);
             return ok ? s : null;
         }
 
@@ -253,6 +254,17 @@ namespace IsItCooked
             ulong n;
             if (!ulong.TryParse(v, NumberStyles.Integer, Inv, out n)) return false;
             value = n;
+            return true;
+        }
+
+        /// <summary>"1" or "0".</summary>
+        static bool Cell(string[] cells, Dictionary<string, int> columns, string name, out bool? value)
+        {
+            value = null;
+            string v = Text(cells, columns, name);
+            if (v == null) return true;
+            if (v != "1" && v != "0") return false;
+            value = v == "1";
             return true;
         }
 

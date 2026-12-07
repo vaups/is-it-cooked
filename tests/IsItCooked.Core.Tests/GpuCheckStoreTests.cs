@@ -82,6 +82,7 @@ namespace IsItCooked.Tests
             Assert.AreEqual(a.PcieMaxLanes, b.PcieMaxLanes);
             Assert.AreEqual(a.CpuThread, b.CpuThread);
             Assert.AreEqual(a.Flags, b.Flags);
+            Assert.AreEqual(a.GameInFront, b.GameInFront);
         }
 
         // ---- the format ----
@@ -94,6 +95,8 @@ namespace IsItCooked.Tests
             c.Samples[1] = new GpuSample { Time = 1, Load = 12 };                         // only a load: the rest wasn't read
             c.Samples[2].Time = 5;                                                       // a missed update leaves a gap
             c.Samples[2].Flags = GpuLimits.Temperature | GpuLimits.Overheating | (1UL << 63);
+            c.Samples[0].GameInFront = true;
+            c.Samples[2].GameInFront = false;
 
             var back = Parse(Text(c));
             var i = back.Info;
@@ -122,6 +125,7 @@ namespace IsItCooked.Tests
             var c = Check(Start, 1, "Mirage, high settings");
             c.Info.End = new DateTime(2026, 12, 20, 19, 26, 40);
             c.Samples.Add(new GpuSample { Time = 5, Load = 12 });
+            c.Samples.Add(new GpuSample { Time = 6, Load = 12, GameInFront = true });   // a capped game: counted under 30%
             var lines = Text(c).Split(new[] { "\r\n" }, StringSplitOptions.None);
             CollectionAssert.AreEqual(new[]
             {
@@ -136,9 +140,10 @@ namespace IsItCooked.Tests
                 "# game: cs2.exe",
                 "# note: Mirage, high settings",
                 "# pinned: no",
-                "time,counted,load,clock,maxclock,temp,hotspot,power,powerlimit,vram,vramtotal,pciegen,pcielanes,pciemaxgen,pciemaxlanes,cputhread,flags",
-                "0,1,96.5,2610,3105,74.25,86,310.4,320,9318.5,16376,4,16,4,16,45.5,4",
-                "5,0,12,,,,,,,,,,,,,,",
+                "time,counted,load,clock,maxclock,temp,hotspot,power,powerlimit,vram,vramtotal,pciegen,pcielanes,pciemaxgen,pciemaxlanes,cputhread,flags,gamefront",
+                "0,1,96.5,2610,3105,74.25,86,310.4,320,9318.5,16376,4,16,4,16,45.5,4,",
+                "5,0,12,,,,,,,,,,,,,,,",
+                "6,1,12,,,,,,,,,,,,,,,1",
                 "",
             }, lines);
         }
@@ -178,6 +183,7 @@ namespace IsItCooked.Tests
             Assert.AreEqual(96.0, c.Samples[1].Load);
             Assert.AreEqual(2510.0, c.Samples[1].ClockMhz);
             Assert.IsNull(c.Samples[1].Flags, "no flags column: no flags");
+            Assert.IsNull(c.Samples[1].GameInFront, "no gamefront column (2.1.0): only 30% load counts");
             Assert.IsNull(c.Samples[1].PcieGen);
         }
 
