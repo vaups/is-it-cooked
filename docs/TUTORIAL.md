@@ -38,13 +38,13 @@ Each card checks one thing:
 | **Temperatures** | CPU, GPU and drive temperatures right now |
 | **Windows setup** | Old BIOS, risky "tweaks", too many hardware tools fighting each other |
 
-Under the cards, **What we found** lists every finding in plain English, worst first.
+Under the cards, **What we found** lists only what needs fixing, worst first. Click one for the details.
 
-**Pick a time range.** The app looks at the last 180 days unless you change it. Use **Show** at the top to pick 24 hours, 7, 30 or 90 days, **Everything** Windows still has, or **Since a date...**. When the app can date your GPU driver, BIOS or last Windows upgrade, the list also has choices like **Since NVIDIA driver 581.80 (Nov 20)**. The verdict, cards and findings are worked out again for the range you pick, and a note such as "12 older events hidden" says what's left out. The Crashes & errors page and the saved report use the same range, and the app remembers it.
+**Pick a time range.** The app looks at the last 180 days unless you change it. Use the range box at the top to pick 24 hours, 7, 30 or 90 days, **All time** (everything Windows still has), or **Since a date...**. When the app can date your GPU driver, BIOS or last Windows upgrade, the list also has choices like **Since NVIDIA driver 581.80 (Nov 20)**. The verdict, cards and findings are worked out again for the range you pick, and a note such as "12 older hidden" says what's left out. The Crashes & errors page and the saved report use the same range, and the app remembers it.
 
-**The crash timeline** shows crashes and errors per day (per hour for 24 hours, per week or month for long ranges). Red is serious, amber is a warning. Thin blue lines mark GPU driver, BIOS and Windows updates. Point at a bar, or use the arrow keys, to read what happened that day. Click a bar to open its events on the Crashes & errors page.
+**The crash timeline** shows crashes and errors per day (per hour for 24 hours, per week or month for long ranges). Red is a crash, amber a warning, grey an app crash. Thin blue lines mark GPU driver, BIOS and Windows updates. Point at a bar, or use the arrow keys, to read what happened that day. Click a bar to open its events on the Crashes & errors page.
 
-If crashes stopped after one of those updates, the Overview says so, for example: "No GPU crashes since you installed NVIDIA driver 581.80 on Nov 20 (15 days ago). There were 3 in the 16 days before." Click **Show only events since then** to switch the range. If crashes *started* after an update, it says that too: that update may be the cause.
+If crashes stopped after one of those updates, the Overview says so, for example: "No GPU crashes since NVIDIA driver 581.80 (Nov 20)". Point at it to see how many there were before. Click **Show since then** to switch the range. If crashes *started* after an update, it says that too: that update may be the cause.
 
 ### 3. "My PC is cooked." Now what?
 
@@ -67,14 +67,14 @@ The **Crashes & errors** page shows each event with its date, for the same time 
 
 Open **Stability tests**.
 
-1. **Memory** tab: click **Use all free RAM**, set **30** minutes, then **Start**.
+1. **Memory** tab: click **All free RAM**, set **30** minutes, then **Start**.
 2. **CPU** tab: choose **All cores**, set **10** minutes, then **Start**.
 
 **PASS** means no errors were found. **FAIL** means at least one wrong result, and even one error means the PC is not stable at its current settings (usually an overclock, undervolt or memory profile that's too aggressive).
 
 ### 5. Keep it up to date
 
-When a new version is out, a banner on the **Overview** page says so. Click **Update now**: the app downloads it, checks it, and reopens as the new version a few seconds later. Clicked **Not now**? The **Update available** line in the sidebar brings the banner back. **Settings** has a **Check for updates** button, and a switch to turn off if you'd rather the app didn't check by itself.
+When a new version is out, a banner on the **Overview** page says so. Click **Update now**: the app downloads it, checks it, and reopens as the new version a few seconds later. Clicked **Not now**? The **● Update** line in the sidebar brings the banner back. **Settings** has a **Check now** button, and a **Check at startup** switch to turn off if you'd rather the app didn't check by itself.
 
 That's the basics. 🎉
 
@@ -105,7 +105,7 @@ Rough guide for temperatures under heavy load (check your model's specs; some ru
 
 Two things unlock CPU temperature, per-core power, motherboard voltages and most fans:
 
-1. **The PawnIO sensor driver.** Tick it in the installer, or click **Get full CPU/fan/voltage sensors** on the **Hardware** page. The app downloads it from PawnIO's official page, checks its signature, then Windows asks for permission.
+1. **The PawnIO sensor driver.** Tick it in the installer, or click **Get more sensors** on the **Hardware** page. The app downloads it from PawnIO's official page, checks its signature, then Windows asks for permission.
 2. **Administrator rights.** If the sidebar says *Limited mode*, click **Restart as admin**.
 
 Already use HWiNFO64? Turn on **Settings → Shared Memory Support** in HWiNFO and leave it running: Is It Cooked? picks up its readings automatically.
@@ -127,7 +127,7 @@ Tip: if the same driver shows up in every crash, that driver (or its hardware) i
 
 ### Catch a crash in the act
 
-Random crash while gaming? Click **Record to CSV** on the **Hardware** page before you play. The app saves every reading once a second to your **Documents** folder. After a crash, open the newest `IsItCooked-sensors-*.csv` in Excel and look at the last rows: they show temperatures, clocks and power right before it happened.
+Random crash while gaming? Click **Record** on the **Hardware** page before you play. The app saves every reading once a second to your **Documents** folder. After a crash, open the newest `IsItCooked-sensors-*.csv` in Excel and look at the last rows: they show temperatures, clocks and power right before it happened.
 
 ### Stability testing like a pro
 
@@ -142,7 +142,7 @@ Random crash while gaming? Click **Record to CSV** on the **Hardware** page befo
 The **Drives** tab of **Stability tests** writes test data, reads it back and checks every byte. It skips Windows' cache, so it measures the drive itself.
 
 - **Speed drops partway through a big test?** That's the SLC cache running out: fast SSD cache memory used for writes. A fuller drive has a smaller cache.
-- **"Normal apps can write?" says NO**: programs that aren't running as admin can't save files at that drive's root, so games and launchers fail with "Access denied". To fix it, run this in an **administrator** PowerShell, replacing `D:` with your drive:
+- **"Apps can write" says NO**: programs that aren't running as admin can't save files at that drive's root, so games and launchers fail with "Access denied". To fix it, run this in an **administrator** PowerShell, replacing `D:` with your drive:
 
   ```powershell
   icacls D:\ /grant "*S-1-5-11:(OI)(CI)M"

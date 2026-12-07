@@ -28,7 +28,7 @@ namespace IsItCooked.Pages
         {
             var drives = State.Drives;
             DriveTable.ItemsSource = drives.Select(d => new DriveView(d)).ToList();
-            NoDrives.Text = drives.Count == 0 ? "No drives found." : "";
+            NoDrives.Text = drives.Count == 0 ? "None" : "";
             NoDrives.Visibility = drives.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             string selected = DrivePick.SelectedItem as string;
             var letters = drives.Select(d => d.Letter).ToList();

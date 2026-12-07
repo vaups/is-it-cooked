@@ -63,6 +63,32 @@ namespace IsItCooked.Components
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) { throw new NotSupportedException(); }
     }
 
+    /// <summary>
+    /// Tone to icon (tick, warning, error), so a status never rests on colour alone:
+    /// Symbol="{Binding Tone, Converter={StaticResource ToneSymbol}}".
+    /// </summary>
+    public sealed class ToneSymbolConverter : IValueConverter
+    {
+        public static Wpf.Ui.Controls.SymbolRegular For(Tone tone)
+        {
+            switch (tone)
+            {
+                case Tone.Good: return Wpf.Ui.Controls.SymbolRegular.CheckmarkCircle24;
+                case Tone.Warn: return Wpf.Ui.Controls.SymbolRegular.Warning24;
+                case Tone.Bad: return Wpf.Ui.Controls.SymbolRegular.ErrorCircle24;
+                case Tone.Info: return Wpf.Ui.Controls.SymbolRegular.Info24;
+                default: return Wpf.Ui.Controls.SymbolRegular.Circle24;
+            }
+        }
+
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            return For(value is Tone ? (Tone)value : Tone.Muted);
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) { throw new NotSupportedException(); }
+    }
+
     /// <summary>Upper-case text, for card titles.</summary>
     public sealed class UpperConverter : IValueConverter
     {

@@ -5,10 +5,12 @@ using System.Linq;
 
 namespace IsItCooked
 {
-    /// <summary>"No GPU crashes since you installed driver 621.47": a change after which crashes stopped, or started.</summary>
+    /// <summary>"No GPU crashes since NVIDIA driver 621.47 (Dec 6)": a change after which crashes stopped, or started.</summary>
     public sealed class Insight
     {
         public string Text = "";
+        /// <summary>The numbers behind it, for a tooltip and the report: "3 in the 16 days before."</summary>
+        public string Detail = "";
         public SystemChange Change;
         /// <summary>True when crashes stopped after the change; false when they started.</summary>
         public bool Better;
@@ -59,36 +61,26 @@ namespace IsItCooked
                 TimeSpan window = TimeSpan.FromDays(Math.Max(7, Math.Min(60, Math.Ceiling(since.TotalDays))));
                 int before = Crashes(times.Where(t => t >= c.Time - window && t < c.Time));
                 int after = Crashes(times.Where(t => t >= c.Time && t <= now));
-                string what = gpu ? "GPU crashes" : "crashes";
                 string windowText = "the " + Dates.Count((int)window.TotalDays, "day") + " before";
+                string firstSeen = c.Approximate ? " Date: when the app first saw it." : "";
 
                 if (before > 0 && after == 0 && since.TotalDays >= 2)
                     return new Insight
                     {
                         Change = c, Better = true,
-                        Text = "No " + what + " since " + Event(c, now) + " (" + Dates.Span(since) + " ago). There " + (before == 1 ? "was 1" : "were " + before) + " in " + windowText + ".",
+                        Text = "No " + (gpu ? "GPU crashes" : "crashes") + " since " + c.SinceText(now),
+                        Detail = before + " in " + windowText + "." + firstSeen,
                     };
                 if (after >= 2 && before == 0 && oldestData <= c.Time - window)
                     return new Insight
                     {
                         Change = c, Better = false,
-                        Text = after + " " + what + " since " + Event(c, now) + ", and none in " + windowText + ". " +
-                               (gpu ? "The new driver may be the cause." : c.Kind == ChangeKind.Bios ? "The BIOS update may be the cause." : "The Windows upgrade may be the cause."),
+                        Text = (gpu ? Dates.Count(after, "GPU crash", "GPU crashes") : Dates.Count(after, "crash", "crashes")) + " since " + c.SinceText(now) + ", none before",
+                        Detail = "None in " + windowText + ". " +
+                                 (gpu ? "The new driver may be the cause." : c.Kind == ChangeKind.Bios ? "The BIOS update may be the cause." : "The Windows upgrade may be the cause.") + firstSeen,
                     };
             }
             return null;
-        }
-
-        /// <summary>"you installed NVIDIA driver 621.47 on Dec 6", "BIOS F13e was first seen on Dec 6", "the Windows upgrade on Jan 30, 2025".</summary>
-        static string Event(SystemChange c, DateTime now)
-        {
-            string on = Dates.Short(c.Time, now);
-            switch (c.Kind)
-            {
-                case ChangeKind.GpuDriver: return c.Approximate ? c.Name + " was first seen on " + on : "you installed " + c.Name + " on " + on;
-                case ChangeKind.Bios: return c.Name + " was first seen on " + on;
-                default: return "the Windows upgrade on " + on;
-            }
         }
 
         /// <summary>Counts crashes, treating entries within a few minutes of each other as one.</summary>

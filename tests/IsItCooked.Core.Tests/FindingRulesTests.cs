@@ -35,16 +35,16 @@ namespace IsItCooked.Tests
             var f = Run(Healthy());
             Assert.IsTrue(f.All(x => x.Level == 0), string.Join(" | ", f.Select(x => x.Level + " " + x.Title)));
             One(f, "Crashes", "No blue screens");
-            One(f, "Hardware", "No WHEA");
-            One(f, "Drives", "No disk, NTFS or NVMe errors");
+            One(f, "Hardware", "No hardware errors");
+            One(f, "Drives", "No disk errors");
         }
 
         [TestMethod]
-        public void BlueScreensInTheLast180DaysAreAProblem()
+        public void BlueScreensInTheRangeAreAProblem()
         {
             var x = Healthy();
             x.Events.Add(Bsod(3)); x.Events.Add(Bsod(170)); x.Events.Add(Bsod(200));
-            var b = One(Run(x), "Crashes", "2 blue screen(s) in the last 180 days");
+            var b = One(Run(x), "Crashes", "2 blue screens");
             Assert.AreEqual(3, b.Level);
             StringAssert.Contains(b.Detail, Now.AddDays(-3).ToString("yyyy-MM-dd HH:mm"));
             Assert.IsFalse(b.Detail.Contains("NVIDIA"));
@@ -77,9 +77,10 @@ namespace IsItCooked.Tests
             x.Events.Add(Ev("GPU live dump", 11, 0x1B8, 1));
             x.Events.Add(Ev("GPU live dump", 12, 0x141, 1));   // a recovered hang: logged, but not counted on its own
             x.Events.Add(Ev("GPU", 400));
-            var g = One(Run(x), "GPU", "1 GPU hang/driver error(s) and 1 black-screen capture(s)");
+            var g = One(Run(x), "GPU", "1 GPU crash");
+            StringAssert.Contains(g.Detail, "1 black screen too.");
             Assert.AreEqual(3, g.Level);
-            StringAssert.EndsWith(g.Detail, Now.AddDays(-10).ToString("yyyy-MM-dd"));
+            StringAssert.EndsWith(g.Detail, "Last: " + Now.AddDays(-10).ToString("yyyy-MM-dd") + ".");
         }
 
         [TestMethod]
@@ -95,7 +96,7 @@ namespace IsItCooked.Tests
         {
             var x = Healthy();
             x.Events.Add(Ev("Hardware", 1)); x.Events.Add(Ev("Hardware", 2));
-            Assert.AreEqual(3, One(Run(x), "Hardware", "2 WHEA hardware error(s)").Level);
+            Assert.AreEqual(3, One(Run(x), "Hardware", "2 hardware errors").Level);
         }
 
         [TestMethod]
@@ -103,7 +104,7 @@ namespace IsItCooked.Tests
         {
             var x = Healthy();
             x.Events.Add(Ev("Disk", 1)); x.Events.Add(Ev("Disk", 300));
-            Assert.AreEqual(2, One(Run(x), "Drives", "1 disk/storage warning(s)").Level);
+            Assert.AreEqual(2, One(Run(x), "Drives", "1 disk warning").Level);
         }
 
         [TestMethod]
@@ -116,11 +117,11 @@ namespace IsItCooked.Tests
             x.Drives.Add(Drive("F:", 1000, 950, temp: "64 °C"));
             var w = Drive("G:"); w.WriteProblem = true; w.UserWrite = "NO (only admins can write here)"; x.Drives.Add(w);
             var f = Run(x);
-            Assert.AreEqual(2, One(f, "Drives", "C: is 95% full (50 GB free)").Level);
-            Assert.AreEqual(3, One(f, "Drives", "D: reports health: Warning").Level);
-            Assert.AreEqual(2, One(f, "Drives", "E: is running hot (70 °C)").Level);
+            Assert.AreEqual(2, One(f, "Drives", "C: 95% full").Level);
+            Assert.AreEqual(3, One(f, "Drives", "D: warning").Level);
+            Assert.AreEqual(2, One(f, "Drives", "E: hot (70 °C)").Level);
             Assert.IsFalse(f.Any(r => r.Title.StartsWith("F:")), "64 °C is fine");
-            var g = One(f, "Drives", "G:\\ is not writable by normal apps");
+            var g = One(f, "Drives", "G: apps can't write");
             Assert.AreEqual(3, g.Level);
             StringAssert.Contains(g.Detail, "icacls G:\\ /grant \"*S-1-5-11:(OI)(CI)M\"");
         }
@@ -130,7 +131,8 @@ namespace IsItCooked.Tests
         {
             var x = Healthy();
             x.BootConfig = "Windows Boot Loader\r\nidentifier {current}\r\nuseplatformtick         Yes\r\ndisabledynamictick      Yes\r\n";
-            var t = One(Run(x), "Windows", "Boot timer tweaks set: useplatformtick, disabledynamictick");
+            var t = One(Run(x), "Windows", "2 boot timer tweaks");
+            StringAssert.StartsWith(t.Detail, "useplatformtick, disabledynamictick:");
             Assert.AreEqual(2, t.Level);
             StringAssert.Contains(t.Detail, "bcdedit /deletevalue useplatformtick ; bcdedit /deletevalue disabledynamictick");
         }
@@ -140,7 +142,7 @@ namespace IsItCooked.Tests
         {
             var x = Healthy();
             x.BiosDate = Now.AddMonths(-10);
-            Assert.AreEqual(2, One(Run(x), "Firmware", "BIOS is from " + x.BiosDate.ToString("yyyy-MM-dd")).Level);
+            Assert.AreEqual(2, One(Run(x), "Firmware", "Old BIOS (Feb 6, 2026)").Level);
             x.BiosDate = Now.AddMonths(-8);
             Assert.IsFalse(Run(x).Any(f => f.Area == "Firmware"));
             x.BiosDate = DateTime.MinValue;   // unknown
@@ -152,7 +154,7 @@ namespace IsItCooked.Tests
         {
             var x = Healthy();
             x.HasIgpu = true;
-            Assert.AreEqual(1, One(Run(x), "GPU", "CPU integrated graphics is enabled").Level);
+            Assert.AreEqual(1, One(Run(x), "GPU", "Integrated graphics on").Level);
         }
 
         [TestMethod]
@@ -161,10 +163,10 @@ namespace IsItCooked.Tests
             var x = Healthy();
             x.LiveKernelReportBytes = 3L << 30; x.HiberfilBytes = 12L << 30;
             var f = Run(x);
-            Assert.AreEqual(2, One(f, "Drives", "3.0 GB of old GPU/kernel diagnostic dumps").Level);
-            Assert.AreEqual(1, One(f, "Drives", "hiberfil.sys uses 12.0 GB on C:").Level);
+            Assert.AreEqual(2, One(f, "Drives", "3.0 GB of old GPU dumps").Level);
+            Assert.AreEqual(1, One(f, "Drives", "hiberfil.sys: 12.0 GB").Level);
             x.LiveKernelReportBytes = 1L << 29; x.HiberfilBytes = 4L << 30;
-            Assert.IsFalse(Run(x).Any(r => r.Title.Contains("diagnostic dumps") || r.Title.Contains("hiberfil")));
+            Assert.IsFalse(Run(x).Any(r => r.Title.Contains("GPU dumps") || r.Title.Contains("hiberfil")));
         }
 
         [TestMethod]
@@ -174,7 +176,7 @@ namespace IsItCooked.Tests
             x.RunningDrivers.AddRange(new[] { "WinRing0x64", "RTCore64", "disk", "Tcpip" });
             Assert.IsFalse(Run(x).Any(f => f.Area == "Software"), "two is fine");
             x.RunningDrivers.Add("CorsairLLAccess64");
-            var s = One(Run(x), "Software", "3 low-level hardware-access drivers");
+            var s = One(Run(x), "Software", "3 RGB and monitoring drivers");
             Assert.AreEqual(2, s.Level);
             StringAssert.StartsWith(s.Detail, "WinRing0x64, RTCore64, CorsairLLAccess64.");
         }

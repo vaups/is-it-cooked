@@ -38,7 +38,7 @@ namespace IsItCooked.Tests
             Assert.AreEqual(TimelineUnit.Day, CrashTimeline.Build(null, null, DateTime.MinValue, Now).Unit, "nothing on record: the last 30 days");
             Assert.AreEqual(TimelineUnit.Week, CrashTimeline.Build(new[] { Row(Now.AddDays(-700)) }, null, DateTime.MinValue, Now).Unit);
             Assert.AreEqual(TimelineUnit.Month, CrashTimeline.Build(new[] { Row(Now.AddYears(-5)) }, null, DateTime.MinValue, Now).Unit);
-            Assert.AreEqual("No events in this range.", day.Summary(Now));
+            Assert.AreEqual("", day.Summary(Now), "the empty chart says so itself");
         }
 
         [TestMethod]
@@ -64,12 +64,12 @@ namespace IsItCooked.Tests
             Assert.AreEqual(1, dec1.Warnings);
             Assert.AreEqual(1, dec1.Other);
             Assert.AreEqual(new DateTime(2026, 12, 2), dec1.End);
-            Assert.AreEqual("Dec 1: 3 events (1 serious, 1 warning, 1 other).", dec1.Describe(Now));
+            Assert.AreEqual("Dec 1: 1 crash, 1 warning, 1 app crash.", dec1.Describe(Now));
 
             Assert.AreEqual(1, t.Changes.Count, "only the changes inside the range");
             var nov20 = t.Buckets.Single(b => b.Start == new DateTime(2026, 11, 20));
-            Assert.AreEqual("Nov 20: no events. NVIDIA driver 581.80 installed Nov 20, 18:04.", nov20.Describe(Now));
-            Assert.AreEqual("3 events in 1 day. Most recent: Dec 1.", t.Summary(Now));
+            Assert.AreEqual("Nov 20: none. NVIDIA driver 581.80 installed.", nov20.Describe(Now));
+            Assert.AreEqual("1 crash, 1 warning, 1 app crash. Last one Dec 1.", t.Summary(Now));
         }
 
         [TestMethod]
@@ -94,8 +94,8 @@ namespace IsItCooked.Tests
             var cutoff = TimeRange.HalfYear.Cutoff(Now);
             Assert.AreEqual(2, CrashList.CountBefore(events, dumps, cutoff, false));
             Assert.AreEqual(3, CrashList.CountBefore(events, dumps, cutoff, true));
-            Assert.AreEqual("2 older events hidden", CrashList.HiddenNote(2));
-            Assert.AreEqual("1 older event hidden", CrashList.HiddenNote(1));
+            Assert.AreEqual("2 older hidden", CrashList.HiddenNote(2));
+            Assert.AreEqual("1 older hidden", CrashList.HiddenNote(1));
             Assert.AreEqual("", CrashList.HiddenNote(0));
         }
 
@@ -106,19 +106,19 @@ namespace IsItCooked.Tests
             x.Events.Add(Bsod(Now.AddDays(-40)));
             x.Events.Add(Bsod(Now.AddDays(-20)));
             x.Dumps.Add(new DumpInfo { FileTime = Now.AddDays(-40), FaultModule = "nvlddmkm.sys", FaultLabel = "nvlddmkm.sys+0x1" });
-            Assert.IsTrue(FindingRules.Evaluate(x).Any(f => f.Title == "2 blue screen(s) in the last 180 days"));
+            Assert.IsTrue(FindingRules.Evaluate(x).Any(f => f.Title == "2 blue screens"));
 
-            var month = FindingRules.Evaluate(x.WithRange(TimeRange.Month.Cutoff(Now), TimeRange.Month.Phrase(Now)));
-            Assert.IsTrue(month.Any(f => f.Title == "1 blue screen(s) in the last 30 days"));
+            var month = FindingRules.Evaluate(x.WithRange(TimeRange.Month.Cutoff(Now)));
+            Assert.IsTrue(month.Any(f => f.Title == "1 blue screen"));
             Assert.IsFalse(month.Any(f => f.Detail.Contains("nvlddmkm")), "the dump is older than the range");
             Assert.AreEqual(2, x.Events.Count, "the scan results are not changed");
 
             var since = TimeRange.OnDate(Now.AddDays(-10));
-            var quiet = FindingRules.Evaluate(x.WithRange(since.Cutoff(Now), since.Phrase(Now)));
-            Assert.IsTrue(quiet.Any(f => f.Title == "No blue screens since Nov 26"));
-            var cards = HealthSummary.Cards(quiet, since.Phrase(Now));
-            Assert.AreEqual("No blue screens since Nov 26", cards.Single(c => c.Title == HealthSummary.Stability).Detail);
-            Assert.AreEqual("No GPU hangs or driver errors since Nov 26.", cards.Single(c => c.Title == HealthSummary.Graphics).Detail);
+            var quiet = FindingRules.Evaluate(x.WithRange(since.Cutoff(Now)));
+            Assert.IsTrue(quiet.Any(f => f.Title == "No blue screens" && f.Level == 0));
+            var cards = HealthSummary.Cards(quiet);
+            Assert.AreEqual("Stable", cards.Single(c => c.Title == HealthSummary.Stability).Headline);
+            Assert.AreEqual("Stable", cards.Single(c => c.Title == HealthSummary.Graphics).Headline);
         }
 
         [TestMethod]
@@ -131,7 +131,7 @@ namespace IsItCooked.Tests
                 new SystemChange { Time = new DateTime(2026, 11, 2), Kind = ChangeKind.Bios, Key = "bios", Name = "BIOS F13e", Current = true, Approximate = true, Detail = "BIOS version F13e." },
             };
             var text = HealthReport.Build(new ReportInput { Created = Now, Range = TimeRange.Month, Events = events, Changes = changes });
-            StringAssert.Contains(text, "Time range: Last 30 days (from 2026-11-06 12:00)");
+            StringAssert.Contains(text, "Time range: 30 days (from 2026-11-06 12:00)");
             StringAssert.Contains(text, "1 older event left out");
             StringAssert.Contains(text, "CRASH TIMELINE");
             StringAssert.Contains(text, "2026-12-01    2  ##   (1 serious, 1 warning)");
@@ -143,7 +143,7 @@ namespace IsItCooked.Tests
             Assert.IsFalse(text.Contains("App crash"), "app crashes stay out");
 
             var all = HealthReport.Build(new ReportInput { Created = Now, Range = TimeRange.Everything, Events = events });
-            StringAssert.Contains(all, "Time range: Everything" + Environment.NewLine);
+            StringAssert.Contains(all, "Time range: All time" + Environment.NewLine);
             StringAssert.Contains(all, "None found.");
             Assert.IsFalse(all.Contains("older event"));
         }

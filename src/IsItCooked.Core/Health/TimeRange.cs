@@ -30,12 +30,12 @@ namespace IsItCooked
             Id = id; Label = label; Length = length; Start = start; ChangeKey = changeKey;
         }
 
-        public static readonly TimeRange Day = new TimeRange("24h", "Last 24 hours", TimeSpan.FromHours(24), null, null);
-        public static readonly TimeRange Week = new TimeRange("7d", "Last 7 days", TimeSpan.FromDays(7), null, null);
-        public static readonly TimeRange Month = new TimeRange("30d", "Last 30 days", TimeSpan.FromDays(30), null, null);
-        public static readonly TimeRange Quarter = new TimeRange("90d", "Last 90 days", TimeSpan.FromDays(90), null, null);
-        public static readonly TimeRange HalfYear = new TimeRange("180d", "Last 180 days", TimeSpan.FromDays(180), null, null);
-        public static readonly TimeRange Everything = new TimeRange("all", "Everything", null, null, null);
+        public static readonly TimeRange Day = new TimeRange("24h", "24 hours", TimeSpan.FromHours(24), null, null);
+        public static readonly TimeRange Week = new TimeRange("7d", "7 days", TimeSpan.FromDays(7), null, null);
+        public static readonly TimeRange Month = new TimeRange("30d", "30 days", TimeSpan.FromDays(30), null, null);
+        public static readonly TimeRange Quarter = new TimeRange("90d", "90 days", TimeSpan.FromDays(90), null, null);
+        public static readonly TimeRange HalfYear = new TimeRange("180d", "180 days", TimeSpan.FromDays(180), null, null);
+        public static readonly TimeRange Everything = new TimeRange("all", "All time", null, null, null);
 
         public static IReadOnlyList<TimeRange> Presets { get; } = new[] { Day, Week, Month, Quarter, HalfYear, Everything };
 
@@ -93,14 +93,6 @@ namespace IsItCooked
             return ChangeKey != null ? Default.Cutoff(now) : DateTime.MinValue;
         }
 
-        /// <summary>For sentences: "in the last 30 days", "since Nov 20", or "on record" for everything.</summary>
-        public string Phrase(DateTime now)
-        {
-            if (Start.HasValue) return "since " + Dates.Short(Start.Value, now);
-            if (Length.HasValue) return "in the " + Label.ToLowerInvariant();
-            return ChangeKey != null ? Default.Phrase(now) : "on record";
-        }
-
         public override string ToString() { return Label; }
     }
 
@@ -125,7 +117,7 @@ namespace IsItCooked
             return Count((int)(t.TotalDays / 365.25), "year");
         }
 
-        /// <summary>"1 day", "3 days".</summary>
-        public static string Count(int n, string thing) { return n + " " + thing + (n == 1 ? "" : "s"); }
+        /// <summary>"1 day", "3 days"; with <paramref name="plural"/>, "1 crash", "2 crashes". Never "day(s)".</summary>
+        public static string Count(long n, string thing, string plural = null) { return n + " " + (n == 1 ? thing : plural ?? thing + "s"); }
     }
 }

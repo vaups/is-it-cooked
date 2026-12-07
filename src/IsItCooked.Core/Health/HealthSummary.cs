@@ -5,22 +5,28 @@ using System.Linq;
 
 namespace IsItCooked
 {
-    /// <summary>One Overview card: what it covers, how bad it is, and one plain-English line.</summary>
+    /// <summary>One Overview card: what it covers, how bad it is, and one fact in big type.</summary>
     public class CardState
     {
         public string Title { get; }
         public int Level { get; }
+        /// <summary>The fact: "1 blue screen", "None", "GPU 29°".</summary>
         public string Headline { get; }
+        /// <summary>A smaller second fact ("2 hard resets", "CPU: turn on"), or "".</summary>
         public string Detail { get; }
+        /// <summary>The page <see cref="Detail"/> opens when clicked ("hardware/cpu"), or null.</summary>
+        public string Link { get; }
         public Tone Tone { get { return Levels.ToTone(Level); } }
+        /// <summary>The status in a word, so it never rests on colour alone.</summary>
+        public string Status { get { return Levels.Word(Level); } }
 
-        public CardState(string title, int level, string detail)
+        public CardState(string title, int level, string headline, string detail = "", string link = null)
         {
-            Title = title; Level = level; Headline = Levels.Verdict(level); Detail = detail ?? "";
+            Title = title; Level = level; Headline = headline ?? ""; Detail = detail ?? ""; Link = link;
         }
     }
 
-    /// <summary>Turns the findings of a scan into the Overview's verdict, cards and status line.</summary>
+    /// <summary>Turns the findings of a scan into the Overview's verdict, "things to fix" and cards.</summary>
     public static class HealthSummary
     {
         public const string Stability = "Stability", Graphics = "Graphics", HardwareErrors = "Hardware errors", Drives = "Drives",
@@ -37,45 +43,45 @@ namespace IsItCooked
             return findings.Where(f => Array.IndexOf(SetupAreas, f.Area) < 0).Select(f => f.Level).DefaultIfEmpty(0).Max();
         }
 
-        public static string VerdictTitle(IEnumerable<Finding> findings)
+        /// <summary>"Cooked", "Getting toasty" or "Not cooked".</summary>
+        public static string Verdict(IEnumerable<Finding> findings) { return Levels.Verdict(WorstLevel(findings)); }
+
+        /// <summary>What "What we found" lists: problems and warnings, worst first.</summary>
+        public static List<Finding> ToFix(IEnumerable<Finding> findings)
         {
-            int worst = WorstLevel(findings);
-            return worst >= 3 ? "Verdict: cooked (but fixable)" : worst == 2 ? "Verdict: getting toasty" : "Verdict: not cooked";
+            return findings.Where(f => f.Level >= 2).OrderByDescending(f => f.Level).ToList();
         }
 
-        public static string StatusLine(IList<Finding> findings, DateTime finished)
+        /// <summary>"2 things to fix", or "" when there are none.</summary>
+        public static string ToFixLine(IEnumerable<Finding> findings)
         {
-            return string.Format("Scan finished {0:HH:mm}. {1} problem(s), {2} warning(s).", finished,
-                findings.Count(f => f.Level == 3), findings.Count(f => f.Level == 2));
+            int n = ToFix(findings).Count;
+            return n == 0 ? "" : Dates.Count(n, "thing") + " to fix";
         }
 
-        /// <summary>
-        /// Every card except Temperatures, which comes from the live sensors (see <see cref="HardwareSnapshot.Temperatures"/>).
-        /// <paramref name="rangePhrase"/> ("in the last 30 days") ends the "nothing found" lines; null leaves it out.
-        /// </summary>
-        public static List<CardState> Cards(IList<Finding> findings, string rangePhrase = null)
+        /// <summary>"Scanned 18:16".</summary>
+        public static string Scanned(DateTime finished) { return "Scanned " + finished.ToString("HH:mm"); }
+
+        /// <summary>Every card except Temperatures, which comes from the live sensors (see <see cref="HardwareSnapshot.Temperatures"/>).</summary>
+        public static List<CardState> Cards(IList<Finding> findings)
         {
-            Func<string[], Finding> worst = areas => findings.Where(f => areas.Contains(f.Area)).OrderByDescending(f => f.Level).FirstOrDefault();
-            var cards = new List<CardState>();
+            return new List<CardState>
+            {
+                Card(findings, Stability, new[] { "Crashes" }, "Stable", 3),
+                Card(findings, Graphics, new[] { "GPU" }, "Stable", 3),
+                Card(findings, HardwareErrors, new[] { "Hardware" }, "None", 3),
+                Card(findings, Drives, new[] { "Drives" }, "Healthy", 3),
+                Card(findings, WindowsSetup, SetupAreas, "Fine", 2),
+            };
+        }
 
-            var st = worst(new[] { "Crashes" });
-            cards.Add(new CardState(Stability, st == null ? 0 : st.Level, st == null ? "No blue screens or hard resets" + (rangePhrase == null ? " recorded" : " " + rangePhrase) + "." : st.Title));
-
-            // One GPU hiccup is normal; only repeated problems colour the card.
-            var gp = worst(new[] { "GPU" });
-            cards.Add(new CardState(Graphics, gp == null || gp.Level < 2 ? 0 : gp.Level, gp == null ? "No GPU hangs or driver errors" + (rangePhrase == null ? " logged" : " " + rangePhrase) + "." : gp.Title));
-
-            var hw = worst(new[] { "Hardware" });
-            cards.Add(new CardState(HardwareErrors, hw == null ? 0 : hw.Level,
-                hw == null ? "" : hw.Level == 0 ? "The CPU, memory controller and PCIe bus reported no errors." : hw.Title));
-
-            var dr = worst(new[] { "Drives" });
-            cards.Add(new CardState(Drives, dr == null ? 0 : dr.Level,
-                dr == null ? "" : dr.Level == 0 ? "All drives report healthy with no errors." : dr.Title));
-
-            var ws = worst(SetupAreas);
-            cards.Add(new CardState(WindowsSetup, ws == null ? 0 : Math.Min(ws.Level, 2), ws == null ? "No risky tweaks, old firmware or tool pile-up found." : ws.Title));
-            return cards;
+        /// <summary>The worst problem or warning in the areas in big type, the next one under it; one word when there are none.</summary>
+        static CardState Card(IList<Finding> findings, string title, string[] areas, string fine, int maxLevel)
+        {
+            var bad = ToFix(findings.Where(f => areas.Contains(f.Area)));
+            if (bad.Count == 0) return new CardState(title, 0, fine);
+            string next = bad.Count < 2 ? "" : bad[1].Title + (bad.Count > 2 ? ", +" + (bad.Count - 2) + " more" : "");
+            return new CardState(title, Math.Min(bad[0].Level, maxLevel), bad[0].Title, next);
         }
     }
 }

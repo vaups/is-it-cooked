@@ -29,9 +29,9 @@ namespace IsItCooked
             MinWidth = Math.Min(MinWidth, work.Width); MinHeight = Math.Min(MinHeight, work.Height);
             Width = Math.Min(Width, work.Width); Height = Math.Min(Height, work.Height);
 
-            AdminText.Text = State.IsAdmin ? "● Administrator mode" : "● Limited mode (not admin)";
+            AdminText.Text = State.IsAdmin ? "● Admin" : "● Limited mode";
             AdminText.Foreground = State.IsAdmin ? Brand.Good : Brand.Warn;
-            AdminText.ToolTip = State.IsAdmin ? null : "Some sensors, crash dumps and drive details need administrator mode.";
+            AdminText.ToolTip = State.IsAdmin ? null : "Some sensors, crash dumps and drive details need admin.";
             RestartAsAdmin.Visibility = State.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
 
             // Screen readers read the status line out when it changes (WPF doesn't raise the live-region event by itself).
@@ -51,6 +51,8 @@ namespace IsItCooked
                 Nav.Navigate(typeof(CrashesPage));
                 pages.Get<CrashesPage>().SelectPeriod(from, to);
             };
+            // A link on an Overview card ("CPU: turn on") opens its page.
+            State.OpenPageRequested += Open;
             Loaded += OnLoaded;
             Closing += (s, e) => State.Shutdown();
         }

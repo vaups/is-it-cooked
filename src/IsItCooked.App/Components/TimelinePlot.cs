@@ -175,7 +175,7 @@ namespace IsItCooked.Components
             }
 
             if (data.Total == 0)
-                Text(dc, "No crashes or errors in this range", Brand.Muted, 13, new Point(plot.Left + plot.Width / 2, plot.Top + plot.Height / 2), dip, 0.5, middle: true);
+                Text(dc, "No crashes", Brand.Muted, 13, new Point(plot.Left + plot.Width / 2, plot.Top + plot.Height / 2), dip, 0.5, middle: true);
 
             // Keyboard focus: an outline around the picked column.
             if (IsKeyboardFocused && selected >= 0 && selected < n)

@@ -8,14 +8,13 @@
       Title="Settings" ScrollViewer.CanContentScroll="False">
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
     <StackPanel Margin="{StaticResource PageMargin}" MaxWidth="820" HorizontalAlignment="Left">
-      <c:PageHeader Title="Settings" Subtitle="Saved for your Windows account. None of these change Windows itself." />
+      <c:PageHeader Title="Settings" />
 
-      <TextBlock Text="Appearance" Style="{StaticResource SectionTitle}" />
+      <TextBlock Text="Theme" Style="{StaticResource SectionTitle}" />
       <Border Style="{StaticResource Panel}">
         <StackPanel>
-          <TextBlock Text="Theme" Style="{StaticResource Body}" FontWeight="SemiBold" />
-          <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-            <RadioButton x:Name="ThemeSystem" GroupName="Theme" Content="Same as Windows" Margin="0,0,24,0" Checked="Theme_Checked" />
+          <StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="ThemeSystem" GroupName="Theme" Content="System" Margin="0,0,24,0" Checked="Theme_Checked" />
             <RadioButton x:Name="ThemeLight" GroupName="Theme" Content="Light" Margin="0,0,24,0" Checked="Theme_Checked" />
             <RadioButton x:Name="ThemeDark" GroupName="Theme" Content="Dark" Checked="Theme_Checked" />
           </StackPanel>
@@ -30,21 +29,19 @@
           <WrapPanel Margin="0,12,0,0">
             <ui:Button Appearance="Primary" Content="{Binding InstallText}" Command="{Binding InstallCommand}" Margin="0,0,8,8"
                        Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibility}}" />
-            <ui:Button Content="Check for updates" Icon="{ui:SymbolIcon ArrowSync24}" Command="{Binding CheckCommand}" Margin="0,0,8,8" />
+            <ui:Button Content="Check now" Icon="{ui:SymbolIcon ArrowSync24}" Command="{Binding CheckCommand}" Margin="0,0,8,8" />
           </WrapPanel>
-          <ui:ToggleSwitch x:Name="AutoCheck" Content="Check for updates when the app starts" Margin="0,8,0,0"
+          <ui:ToggleSwitch x:Name="AutoCheck" Content="Check at startup" Margin="0,8,0,0"
+                           ToolTip="Asks GitHub for the latest version number. Nothing about your PC is sent."
+                           AutomationProperties.HelpText="Asks GitHub for the latest version number. Nothing about your PC is sent."
                            Checked="AutoCheck_Changed" Unchecked="AutoCheck_Changed" />
-          <TextBlock Style="{StaticResource Muted}" FontSize="13" Margin="0,8,0,0"
-                     Text="The check asks GitHub for the latest version number. Nothing about your PC is sent. Updates are downloaded only when you click Update now, and checked before they run." />
         </StackPanel>
       </Border>
 
       <TextBlock Text="Time range" Style="{StaticResource SectionTitle}" />
       <Border Style="{StaticResource Panel}">
         <StackPanel>
-          <c:RangePicker x:Name="RangeBar" Caption="" ShowHiddenCount="False" Margin="0,0,0,-8" />
-          <TextBlock Style="{StaticResource Muted}" FontSize="13" Margin="0,8,0,0" TextWrapping="Wrap"
-                     Text="Used by the Overview, Crashes &amp; errors and the saved report. You can change it on any of them; the app remembers your last choice." />
+          <c:RangePicker x:Name="RangeBar" ShowHiddenCount="False" Margin="0,0,0,-8" />
         </StackPanel>
       </Border>
     </StackPanel>

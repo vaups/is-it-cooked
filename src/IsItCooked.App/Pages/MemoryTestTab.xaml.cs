@@ -49,7 +49,7 @@ namespace IsItCooked.Pages
             StopButton.IsEnabled = running;
             ResultTile.Show(TestView.Result(m != null, running, m == null ? 0 : m.Errors));
             ElapsedTile.Show(TestView.Text("Elapsed", m == null ? "-" : TestView.Elapsed(m.Started), m == null ? "" : m.Phase));
-            PassesTile.Show(TestView.Text("Passes completed", m == null ? "-" : Math.Max(0, m.Pass - (running ? 1 : 0)).ToString(),
+            PassesTile.Show(TestView.Text("Passes", m == null ? "-" : Math.Max(0, m.Pass - (running ? 1 : 0)).ToString(),
                 m == null ? "" : m.GBps > 0 ? m.GBps.ToString("0.0") + " GB/s" : ""));
             Progress.Value = m != null && m.BlocksTotal > 0 ? Math.Min(100, m.BlocksDone * 100.0 / m.BlocksTotal) : 0;
         }

@@ -83,13 +83,13 @@ namespace IsItCooked.Services
                 csv = null;
                 w.Dispose();
                 Recording = false;
-                return "Sensor recording stopped.";
+                return "Recording stopped";
             }
             string path = SensorCsv.DefaultPath(DateTime.Now);
             try { csv = new SensorCsv(path); }
             catch (Exception ex) { return "Couldn't start recording: " + ex.Message; }
             Recording = true;
-            return "Recording sensors every second to " + path + ". Tip: leave it on while gaming, then read the last lines after a crash.";
+            return "Recording to " + path;
         }
 
         public void Stop()

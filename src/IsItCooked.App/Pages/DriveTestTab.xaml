@@ -6,11 +6,7 @@
              xmlns:c="clr-namespace:IsItCooked.Components">
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
     <StackPanel Margin="0,12,16,24">
-      <TextBlock Text="Drives: health &amp; write test" Style="{StaticResource SectionTitle}" Margin="0,4,0,6" />
-      <TextBlock Style="{StaticResource Muted}"
-                 Text="Health, wear and permissions for each drive, plus a write + read-back test that bypasses Windows' cache. 32-64 GB shows when an SSD's fast cache runs out." />
-
-      <DataGrid x:Name="DriveTable" Style="{StaticResource Table}" Margin="0,16,0,0" c:Scrolling.PassWheelToPage="True"
+      <DataGrid x:Name="DriveTable" Style="{StaticResource Table}" Margin="0,4,0,0" c:Scrolling.PassWheelToPage="True"
                 VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="Drives">
         <DataGrid.Columns>
           <DataGridTextColumn Header="Drive" Binding="{Binding Letter}" Width="Auto" />
@@ -35,7 +31,7 @@
           <DataGridTextColumn Header="Power-on" Binding="{Binding PowerOn}" Width="Auto" />
           <DataGridTextColumn Binding="{Binding UserWrite}" Width="*" MinWidth="100">
             <DataGridTextColumn.Header>
-              <TextBlock Text="Normal apps can write?" TextWrapping="Wrap" />
+              <TextBlock Text="Apps can write" TextWrapping="Wrap" />
             </DataGridTextColumn.Header>
             <DataGridTextColumn.ElementStyle>
               <Style TargetType="TextBlock"><Setter Property="Foreground" Value="{Binding WriteTone, Converter={StaticResource ToneBrush}}" /><Setter Property="TextWrapping" Value="Wrap" /></Style>
@@ -47,10 +43,11 @@
 
       <WrapPanel Style="{StaticResource Toolbar}">
         <ui:Button Content="Refresh" Icon="{ui:SymbolIcon ArrowSync24}" Margin="0,0,20,8" Click="Refresh_Click" />
-        <TextBlock Text="Test drive" Style="{StaticResource FieldLabel}" Margin="0,0,8,8" />
+        <TextBlock Text="Drive" Style="{StaticResource FieldLabel}" Margin="0,0,8,8" />
         <ComboBox x:Name="DrivePick" MinWidth="90" Margin="0,0,20,8" AutomationProperties.Name="Test drive" />
         <TextBlock Text="Size" Style="{StaticResource FieldLabel}" Margin="0,0,8,8" />
-        <ComboBox x:Name="SizePick" MinWidth="100" Margin="0,0,20,8" SelectedIndex="1" AutomationProperties.Name="Size">
+        <ComboBox x:Name="SizePick" MinWidth="100" Margin="0,0,20,8" SelectedIndex="1" AutomationProperties.Name="Size"
+                  ToolTip="32-64 GB shows when an SSD's fast cache runs out">
           <ComboBoxItem Content="1 GB" Tag="1024" />
           <ComboBoxItem Content="4 GB" Tag="4096" />
           <ComboBoxItem Content="16 GB" Tag="16384" />

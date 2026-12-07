@@ -1,12 +1,11 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- "Show [Last 180 days]": the time range shared by the Overview, Crashes & errors, Settings and the saved report.
+<!-- "[180 days]  7 older hidden": the time range shared by the Overview, Crashes & errors, Settings and the saved report.
      Lists the presets, "since" the GPU driver / Windows upgrade / BIOS update when the app can date them, and a date picker. -->
 <UserControl x:Class="IsItCooked.Components.RangePicker"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Focusable="False">
   <WrapPanel Orientation="Horizontal">
-    <TextBlock x:Name="CaptionText" Text="Show" Style="{StaticResource FieldLabel}" Margin="0,0,8,8" />
     <ComboBox x:Name="Box" MinWidth="200" MaxWidth="380" Margin="0,0,8,8" DisplayMemberPath="Label"
               SelectionChanged="Box_SelectionChanged" AutomationProperties.Name="Time range" />
     <DatePicker x:Name="DateBox" Width="160" Margin="0,0,8,8" Visibility="Collapsed" VerticalAlignment="Center" SelectedDateFormat="Short"

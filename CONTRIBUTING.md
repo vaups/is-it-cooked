@@ -54,7 +54,18 @@ Any editor works. Visual Studio, VS Code with the C# Dev Kit, and Rider can all 
 2. **Never change the user's system on your own, and never send anything about it.** Explain the fix and let the user apply it. The only allowed network access is the update check in `Updater.cs` (it downloads only when the user clicks **Update now**) and the user-requested PawnIO download in `PawnIo.cs`.
 3. **Fail gracefully.** No admin rights, no NVIDIA GPU, no sensor driver, an old Windows build: the app must keep working and say what's missing, never crash.
 4. **Plain English in the UI.** Short sentences and no jargon without an explanation. Write "the GPU driver crashed", not "nvlddmkm raised 0xC0000005".
-5. **Match the style around you.** Four-space indents, braces on new lines, small focused methods, comments that explain *why*.
+5. **Fewest words possible.** Every word on screen has to earn its place:
+   - Numbers, not sentences: "GPU 29°", not "The GPU is running at a normal temperature of 29 °C".
+   - Don't repeat what's already on screen (the time range, a list shown elsewhere).
+   - Good news is one word: "None", "Healthy", "Fine".
+   - Real plurals ("1 crash", "2 crashes"), never "crash(es)". Leave out zero counts.
+   - No instructions in page subtitles or hints. If a control needs explaining, rename it.
+   - Lists of findings show only problems and warnings.
+   - Details only on click: an expander, a tooltip or a details pane.
+   - Status never relies on colour alone: add an icon or a word.
+
+   The saved text report may say more, but follows the same plural rule.
+6. **Match the style around you.** Four-space indents, braces on new lines, small focused methods, comments that explain *why*.
 
 ## Testing your change
 

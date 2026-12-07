@@ -177,7 +177,7 @@ namespace IsItCooked
                 double writeMBps = blocks * 8 / sw.Elapsed.TotalSeconds;
                 if (Stop) return;
 
-                Phase = "Reading + verifying";
+                Phase = "Verifying";
                 h = Native.CreateFile(path, Native.GENERIC_READ, 1, IntPtr.Zero, Native.OPEN_EXISTING, Native.FILE_FLAG_NO_BUFFERING | Native.FILE_FLAG_SEQUENTIAL_SCAN, IntPtr.Zero);
                 if (h.IsInvalid) { Log("Cannot reopen the test file."); return; }
                 sw.Restart();
@@ -188,7 +188,7 @@ namespace IsItCooked
                         uint done;
                         if (!Native.ReadFile(h, io, Block, out done, IntPtr.Zero) || done != Block) { Log("READ FAILED at " + (b * 8) + " MB"); Errors++; break; }
                         int bad = Verify(io, pattern, b);
-                        if (bad > 0) { Errors += bad; if (Errors <= 20) Log(string.Format("DATA MISMATCH in block at {0} MB: {1} corrupted sector(s)", b * 8, bad)); }
+                        if (bad > 0) { Errors += bad; if (Errors <= 20) Log(string.Format("DATA MISMATCH in block at {0} MB: {1}", b * 8, Dates.Count(bad, "corrupted sector"))); }
                         Progress = 0.5 + (b + 1) / (double)blocks / 2;
                     }
                 }

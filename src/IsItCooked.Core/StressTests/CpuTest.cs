@@ -78,7 +78,7 @@ namespace IsItCooked
                 if (Cores.Count == 0) for (int i = 0; i < Environment.ProcessorCount; i++) Cores.Add(new[] { i });
                 CoreErrors = new int[Cores.Count];
                 CoreMaxMHz = new double[Cores.Count];
-                Phase = "Computing reference results";
+                Phase = "Preparing";
                 ulong[] r1 = null, r2 = null;
                 var t1 = new Thread(() => { Pin(Cores[0][0]); r1 = Reference(); });
                 var t2 = new Thread(() => { Pin(Cores[Cores.Count - 1][0]); r2 = Reference(); });
@@ -97,9 +97,9 @@ namespace IsItCooked
             {
                 Native.KeepAwake(false);
                 var whea = WheaSince(Started);
-                if (whea.Count > 0) { Log("WARNING: " + whea.Count + " WHEA hardware error(s) were logged during the test:"); foreach (var w in whea) Log("  " + w); }
+                if (whea.Count > 0) { Log("WARNING: " + Dates.Count(whea.Count, "WHEA hardware error") + " logged during the test:"); foreach (var w in whea) Log("  " + w); }
                 else Log("No WHEA hardware errors were logged during the test.");
-                Log(string.Format("Finished after {0:hh\\:mm\\:ss}: {1:N0} work units, {2} computation error(s). {3}", DateTime.Now - Started, Iterations, Errors,
+                Log(string.Format("Finished after {0:hh\\:mm\\:ss}: {1:N0} work units, {2}. {3}", DateTime.Now - Started, Iterations, Dates.Count((int)Math.Min(Errors, int.MaxValue), "computation error"),
                     Errors == 0 && whea.Count == 0 ? "PASS" : "FAIL - this CPU/RAM configuration is not stable"));
                 Running = false; Phase = "Done";
             }

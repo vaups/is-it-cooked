@@ -14,29 +14,20 @@ namespace IsItCooked
         public string Label = "";
         public List<CrashRow> Rows = new List<CrashRow>();
         public List<SystemChange> Changes = new List<SystemChange>();
-        /// <summary>Problems (red): blue screens, hard resets, crash dumps, GPU driver and hardware errors.</summary>
+        /// <summary>Crashes (red): blue screens, hard resets, crash dumps, GPU driver and hardware errors.</summary>
         public int Serious { get { return Rows.Count(r => r.Level >= 3); } }
         /// <summary>Warnings (amber).</summary>
         public int Warnings { get { return Rows.Count(r => r.Level == 2); } }
-        /// <summary>App crashes and notes (grey).</summary>
+        /// <summary>App crashes (grey), on Crashes &amp; errors when its box is ticked.</summary>
         public int Other { get { return Rows.Count(r => r.Level < 2); } }
         public int Total { get { return Rows.Count; } }
 
-        /// <summary>"Dec 6: 3 events (2 serious, 1 warning). NVIDIA driver 621.47 installed Dec 6, 02:27."</summary>
+        /// <summary>"Dec 6: 2 crashes, 1 warning. NVIDIA driver 621.47 installed." or "Dec 5: none."</summary>
         public string Describe(DateTime now)
         {
-            string text = Label + ": ";
-            if (Total == 0) text += "no events.";
-            else
-            {
-                var parts = new List<string>();
-                if (Serious > 0) parts.Add(Serious + " serious");
-                if (Warnings > 0) parts.Add(Dates.Count(Warnings, "warning"));
-                if (Other > 0) parts.Add(Other + " other");
-                text += Dates.Count(Total, "event") + " (" + string.Join(", ", parts) + ").";
-            }
-            foreach (var c in Changes) text += " " + c.Describe(now) + ".";
-            return text;
+            string text = Label + ": " + (Total == 0 ? "none" : Timeline.Counts(Serious, Warnings, Other));
+            foreach (var c in Changes) text += ". " + c.Short();
+            return text + ".";
         }
     }
 
@@ -51,13 +42,23 @@ namespace IsItCooked
         public int Total { get { return Buckets.Sum(b => b.Total); } }
         public string UnitName { get { return Unit.ToString().ToLowerInvariant(); } }
 
-        /// <summary>"14 events on 6 days. Most recent: Dec 6." or "No events in this range."</summary>
+        /// <summary>"17 crashes, 2 warnings. Last one Dec 2." or "" when there are none (the chart says so).</summary>
         public string Summary(DateTime now)
         {
-            int active = Buckets.Count(b => b.Total > 0);
-            if (active == 0) return "No events in this range.";
-            var last = Buckets.Last(b => b.Total > 0);
-            return Dates.Count(Total, "event") + " in " + Dates.Count(active, UnitName) + ". Most recent: " + last.Label + ".";
+            if (Total == 0) return "";
+            var last = Buckets.Last(b => b.Total > 0).Rows.Max(r => r.Time);
+            return Counts(Buckets.Sum(b => b.Serious), Buckets.Sum(b => b.Warnings), Buckets.Sum(b => b.Other)) +
+                ". Last one " + Dates.Short(last, now) + (Unit == TimelineUnit.Hour ? ", " + last.ToString("HH:mm") : "") + ".";
+        }
+
+        /// <summary>"2 crashes, 1 warning, 3 app crashes", leaving out zeros.</summary>
+        public static string Counts(int crashes, int warnings, int appCrashes)
+        {
+            var parts = new List<string>();
+            if (crashes > 0) parts.Add(Dates.Count(crashes, "crash", "crashes"));
+            if (warnings > 0) parts.Add(Dates.Count(warnings, "warning"));
+            if (appCrashes > 0) parts.Add(Dates.Count(appCrashes, "app crash", "app crashes"));
+            return string.Join(", ", parts);
         }
     }
 

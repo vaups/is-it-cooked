@@ -30,48 +30,63 @@ namespace IsItCooked.Tests
         [TestMethod]
         public void SetupProblemsDoNotMakeThePcCooked()
         {
-            Assert.AreEqual("Verdict: not cooked", HealthSummary.VerdictTitle(new[] { F(3, "Windows"), F(3, "Firmware"), F(2, "Software"), F(1, "Crashes") }));
-            Assert.AreEqual("Verdict: getting toasty", HealthSummary.VerdictTitle(new[] { F(2, "Drives"), F(3, "Windows") }));
-            Assert.AreEqual("Verdict: cooked (but fixable)", HealthSummary.VerdictTitle(new[] { F(0, "Crashes"), F(3, "Hardware") }));
-            Assert.AreEqual("Verdict: not cooked", HealthSummary.VerdictTitle(new Finding[0]));
+            Assert.AreEqual("Not cooked", HealthSummary.Verdict(new[] { F(3, "Windows"), F(3, "Firmware"), F(2, "Software"), F(1, "Crashes") }));
+            Assert.AreEqual("Getting toasty", HealthSummary.Verdict(new[] { F(2, "Drives"), F(3, "Windows") }));
+            Assert.AreEqual("Cooked", HealthSummary.Verdict(new[] { F(0, "Crashes"), F(3, "Hardware") }));
+            Assert.AreEqual("Not cooked", HealthSummary.Verdict(new Finding[0]));
         }
 
         [TestMethod]
-        public void CardsTakeTheWorstFindingOfTheirArea()
+        public void CardsShowTheWorstFindingAsTheirFact()
         {
-            var cards = HealthSummary.Cards(new List<Finding> { F(0, "Crashes", "fine"), F(3, "Crashes", "3 blue screens"), F(2, "Drives", "C: nearly full"), F(0, "Hardware") });
+            var cards = HealthSummary.Cards(new List<Finding> { F(0, "Crashes", "No blue screens"), F(2, "Crashes", "1 hard reset"), F(3, "Crashes", "3 blue screens"),
+                F(2, "Drives", "C: 95% full"), F(0, "Hardware") });
             CollectionAssert.AreEqual(new[] { "Stability", "Graphics", "Hardware errors", "Drives", "Windows setup" }, cards.Select(c => c.Title).ToArray());
             Assert.AreEqual(3, Card(cards, "Stability").Level);
-            Assert.AreEqual("Cooked", Card(cards, "Stability").Headline);
-            Assert.AreEqual("3 blue screens", Card(cards, "Stability").Detail);
-            Assert.AreEqual("The CPU, memory controller and PCIe bus reported no errors.", Card(cards, "Hardware errors").Detail);
+            Assert.AreEqual("3 blue screens", Card(cards, "Stability").Headline);
+            Assert.AreEqual("1 hard reset", Card(cards, "Stability").Detail);
+            Assert.AreEqual("Problem", Card(cards, "Stability").Status);
+            Assert.AreEqual("None", Card(cards, "Hardware errors").Headline);
+            Assert.AreEqual("", Card(cards, "Hardware errors").Detail);
             Assert.AreEqual(Tone.Warn, Card(cards, "Drives").Tone);
-            Assert.AreEqual("No GPU hangs or driver errors logged.", Card(cards, "Graphics").Detail);
-            Assert.AreEqual("No risky tweaks, old firmware or tool pile-up found.", Card(cards, "Windows setup").Detail);
+            Assert.AreEqual("Stable", Card(cards, "Graphics").Headline);
+            Assert.AreEqual("Fine", Card(cards, "Windows setup").Headline);
+        }
+
+        [TestMethod]
+        public void MoreThanTwoFindingsAreCounted()
+        {
+            var cards = HealthSummary.Cards(new List<Finding> { F(2, "Drives", "C: 95% full"), F(3, "Drives", "D: failing"), F(2, "Drives", "E: hot (61 °C)"), F(2, "Drives", "F: apps can't write") });
+            Assert.AreEqual("D: failing", Card(cards, "Drives").Headline);
+            Assert.AreEqual("C: 95% full, +2 more", Card(cards, "Drives").Detail);
         }
 
         [TestMethod]
         public void OneGpuHiccupKeepsGraphicsGreen()
         {
-            var cards = HealthSummary.Cards(new List<Finding> { F(1, "GPU", "The GPU driver reset once") });
+            var cards = HealthSummary.Cards(new List<Finding> { F(1, "GPU", "1 GPU crash") });
             Assert.AreEqual(0, Card(cards, "Graphics").Level);
-            Assert.AreEqual("The GPU driver reset once", Card(cards, "Graphics").Detail);
+            Assert.AreEqual("Stable", Card(cards, "Graphics").Headline);
             Assert.AreEqual(2, Card(HealthSummary.Cards(new List<Finding> { F(2, "GPU") }), "Graphics").Level);
         }
 
         [TestMethod]
         public void WindowsSetupIsAtMostAmber()
         {
-            var cards = HealthSummary.Cards(new List<Finding> { F(3, "Firmware", "BIOS from 2019") });
+            var cards = HealthSummary.Cards(new List<Finding> { F(3, "Firmware", "Old BIOS (Mar 4, 2019)") });
             Assert.AreEqual(2, Card(cards, "Windows setup").Level);
-            Assert.AreEqual("BIOS from 2019", Card(cards, "Windows setup").Detail);
+            Assert.AreEqual("Old BIOS (Mar 4, 2019)", Card(cards, "Windows setup").Headline);
         }
 
         [TestMethod]
-        public void StatusLineCountsProblemsAndWarnings()
+        public void TheHeaderCountsWhatToFix()
         {
-            var line = HealthSummary.StatusLine(new List<Finding> { F(3, "Crashes"), F(3, "Drives"), F(2, "GPU"), F(1, "Windows") }, new DateTime(2026, 12, 6, 9, 5, 0));
-            Assert.AreEqual("Scan finished 09:05. 2 problem(s), 1 warning(s).", line);
+            var findings = new List<Finding> { F(3, "Crashes"), F(1, "Windows"), F(3, "Drives"), F(2, "GPU"), F(0, "Hardware") };
+            Assert.AreEqual("3 things to fix", HealthSummary.ToFixLine(findings));
+            CollectionAssert.AreEqual(new[] { 3, 3, 2 }, HealthSummary.ToFix(findings).Select(f => f.Level).ToArray());
+            Assert.AreEqual("1 thing to fix", HealthSummary.ToFixLine(new List<Finding> { F(2, "GPU") }));
+            Assert.AreEqual("", HealthSummary.ToFixLine(new List<Finding> { F(1, "GPU"), F(0, "Drives") }));
+            Assert.AreEqual("Scanned 09:05", HealthSummary.Scanned(new DateTime(2026, 12, 6, 9, 5, 0)));
         }
 
         [TestMethod]

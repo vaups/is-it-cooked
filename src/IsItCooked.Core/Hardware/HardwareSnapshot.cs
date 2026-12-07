@@ -41,8 +41,8 @@ namespace IsItCooked
         {
             { Cpu, new[] { "Temperature", "Package power", "Load", "Average clock" } },
             { Gpu, new[] { "Temperature", "Hot spot", "Power", "Load", "VRAM used" } },
-            { Memory, new[] { "RAM used", "RAM free", "RAM load", "Committed (RAM + page file)" } },
-            { Storage, new[] { "Hottest drive", "Lowest life left", "Total written" } },
+            { Memory, new[] { "RAM used", "RAM free", "RAM load", "Committed" } },
+            { Storage, new[] { "Hottest drive", "Life left", "Total written" } },
             { Power, new[] { "CPU package", "Graphics card", "CPU + GPU", "+12V rail" } },
             { Fans, new[] { "Fans spinning", "Fastest fan", "GPU fan" } }
         };
@@ -93,9 +93,12 @@ namespace IsItCooked
 
         static TileState Tile(string label, Reading r, Tone tone)
         {
-            if (r == null) return new TileState { Label = label, Value = "n/a", Sub = "not reported on this PC", Tone = Tone.Muted };
+            if (r == null) return new TileState { Label = label, Value = "n/a", Sub = "", Tone = Tone.Muted };
             return new TileState { Label = label, Value = r.Fmt(r.Value), Sub = "min " + r.Fmt(r.Min) + "   max " + r.Fmt(r.Max), Tone = tone };
         }
+
+        /// <summary>"29°": whole degrees, for the Overview card.</summary>
+        static string Degrees(Reading r) { return Math.Round(r.Value.Value).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "°"; }
 
         static TileState Text(string label, string value, string sub, Tone tone)
         {
@@ -141,7 +144,7 @@ namespace IsItCooked
                 Tile("RAM used", Pick(list, Memory, "Data", "Memory Used"), Tone.Normal),
                 Tile("RAM free", Pick(list, Memory, "Data", "Memory Available"), Tone.Normal),
                 Tile("RAM load", ramLoad, ramLoad != null && ramLoad.Value > 90 ? Tone.Warn : Tone.Normal),
-                Tile("Committed (RAM + page file)", list.FirstOrDefault(r => r.Category == Memory && r.Device == "Virtual Memory" && r.Name == "Memory Used"), Tone.Normal)
+                Tile("Committed", list.FirstOrDefault(r => r.Category == Memory && r.Device == "Virtual Memory" && r.Name == "Memory Used"), Tone.Normal)
             };
             DefaultGraph[Memory] = ramLoad;
 
@@ -153,8 +156,8 @@ namespace IsItCooked
             Tiles[Storage] = new List<TileState>
             {
                 hottest != null ? Text("Hottest drive", hottest.Fmt(hottest.Value), hottest.Device, Threshold(hottest, 60, 70)) : Tile("Hottest drive", null, Tone.Muted),
-                life != null ? Text("Lowest life left", life.Fmt(life.Value), life.Device, life.Value < 20 ? Tone.Bad : life.Value < 50 ? Tone.Warn : Tone.Good) : Tile("Lowest life left", null, Tone.Muted),
-                written.Count > 0 ? Text("Total written", writtenSum.Fmt(writtenSum.Value), "all SSDs, lifetime", Tone.Normal) : Tile("Total written", null, Tone.Muted)
+                life != null ? Text("Life left", life.Fmt(life.Value), life.Device, life.Value < 20 ? Tone.Bad : life.Value < 50 ? Tone.Warn : Tone.Good) : Tile("Life left", null, Tone.Muted),
+                written.Count > 0 ? Text("Total written", writtenSum.Fmt(writtenSum.Value), "", Tone.Normal) : Tile("Total written", null, Tone.Muted)
             };
             DefaultGraph[Storage] = hottest;
 
@@ -165,7 +168,7 @@ namespace IsItCooked
                 Tile("Graphics card", gpuP, Tone.Normal),
                 cpuP != null || gpuP != null
                     ? Text("CPU + GPU", ((cpuP != null ? cpuP.Value.Value : 0) + (gpuP != null ? gpuP.Value.Value : 0)).ToString("0") + " W",
-                        cpuP == null ? "GPU only (CPU needs the sensor driver)" : "the biggest power users", Tone.Normal)
+                        cpuP == null ? "GPU only" : "", Tone.Normal)
                     : Tile("CPU + GPU", null, Tone.Muted),
                 Tile("+12V rail", v12, v12 == null ? Tone.Muted : v12.Value < 11.4 || v12.Value > 12.6 ? Tone.Bad : Tone.Good)
             };
@@ -176,21 +179,20 @@ namespace IsItCooked
             var gpuFan = list.FirstOrDefault(r => r.Category == Fans && r.Type == "Control" && r.Device == MainGpu);
             Tiles[Fans] = new List<TileState>
             {
-                Text("Fans spinning", fans.Count(f => f.Value > 0) + " of " + fans.Count, fans.Count == 0 ? "no fan sensors reported" : "0 RPM = fan-stop at idle", Tone.Normal),
+                Text("Fans spinning", fans.Count(f => f.Value > 0) + " of " + fans.Count, "", Tone.Normal),
                 fastest != null ? Text("Fastest fan", fastest.Fmt(fastest.Value), fastest.Name, Tone.Normal) : Tile("Fastest fan", null, Tone.Muted),
                 Tile("GPU fan", gpuFan, Tone.Normal)
             };
             DefaultGraph[Fans] = fastest ?? gpuFan;
 
-            // The live Temperatures card on the Overview.
+            // The live Temperatures card on the Overview: CPU and GPU, plus a drive once it runs warm. Hot spot and the rest
+            // are on the Hardware tabs.
             int level = 0; var parts = new List<string>();
-            if (cpuT != null) { parts.Add("CPU " + cpuT.Fmt(cpuT.Value)); level = cpuT.Value >= 90 ? 3 : cpuT.Value >= 80 ? Math.Max(level, 2) : level; }
-            if (gpuT != null) { parts.Add("GPU " + gpuT.Fmt(gpuT.Value)); level = gpuT.Value >= 88 ? 3 : gpuT.Value >= 80 ? Math.Max(level, 2) : level; }
-            if (hot != null) parts.Add("hot spot " + hot.Fmt(hot.Value));
-            if (hottest != null) { parts.Add("drive " + hottest.Fmt(hottest.Value)); level = hottest.Value >= 70 ? 3 : hottest.Value >= 60 ? Math.Max(level, 2) : level; }
-            string detail = parts.Count > 0 ? string.Join(", ", parts) + "." : "No temperatures reported yet.";
-            if (cpuT == null) detail += " CPU temperature needs the sensor driver (Hardware > CPU).";
-            Temperatures = new CardState(HealthSummary.Temperatures, level, detail);
+            if (cpuT != null) { parts.Add("CPU " + Degrees(cpuT)); level = Math.Max(level, cpuT.Value >= 90 ? 3 : cpuT.Value >= 80 ? 2 : 0); }
+            if (gpuT != null) { parts.Add("GPU " + Degrees(gpuT)); level = Math.Max(level, gpuT.Value >= 88 ? 3 : gpuT.Value >= 80 ? 2 : 0); }
+            if (hottest != null && hottest.Value >= 60) { parts.Add("Drive " + Degrees(hottest)); level = Math.Max(level, hottest.Value >= 70 ? 3 : 2); }
+            Temperatures = new CardState(HealthSummary.Temperatures, parts.Count == 0 ? Levels.Unknown : level, parts.Count == 0 ? "No data" : string.Join(" · ", parts),
+                cpuT == null ? "CPU: turn on" : "", cpuT == null ? PageIds.Hardware + "/cpu" : null);
 
             Cores = BuildCores(physicalCores);
         }

@@ -25,8 +25,8 @@ namespace IsItCooked.Services
 
         public bool IsAdmin { get; }
 
-        string status = "Ready";
-        /// <summary>The line at the bottom of the sidebar.</summary>
+        string status = "";
+        /// <summary>The line at the bottom of the sidebar: work in progress and messages. Empty when there's nothing to say.</summary>
         public string Status { get { return status; } set { SetProperty(ref status, value); } }
 
         // ---- the last scan: each list is replaced as a whole, on the UI thread ----
@@ -45,6 +45,8 @@ namespace IsItCooked.Services
         /// <summary>The oldest log entry the scan read: how far back "everything" goes.</summary>
         public DateTime OldestData { get; private set; } = DateTime.MaxValue;
         public bool HasScanned { get; private set; }
+        /// <summary>When the last scan finished.</summary>
+        public DateTime ScannedAt { get; private set; }
         FindingInputs inputs;
 
         bool scanning;
@@ -56,6 +58,8 @@ namespace IsItCooked.Services
         public event Action DrivesChanged;
         /// <summary>Someone asked to see the Crashes &amp; errors rows between these two times (a click on the Overview's timeline).</summary>
         public event Action<DateTime, DateTime> ShowCrashesRequested;
+        /// <summary>Someone asked for a page by its id, such as "hardware/cpu" (a link on an Overview card).</summary>
+        public event Action<string> OpenPageRequested;
 
         TimeRange range = AppSettings.Range;
         /// <summary>The range the Overview, Crashes &amp; errors and the report use. Change it with <see cref="SetRange"/>.</summary>
@@ -76,6 +80,9 @@ namespace IsItCooked.Services
         /// <summary>Asks the window to open Crashes &amp; errors at these times.</summary>
         public void ShowCrashes(DateTime from, DateTime to) { ShowCrashesRequested?.Invoke(from, to); }
 
+        /// <summary>Asks the window to open a page (and tab) by its id, as in <see cref="PageIds"/>.</summary>
+        public void OpenPage(string id) { OpenPageRequested?.Invoke(id); }
+
         public SensorService Sensors { get; } = new SensorService();
         public UpdateService Updates { get; } = new UpdateService();
         public TestRunner Tests { get; } = new TestRunner();
@@ -88,12 +95,12 @@ namespace IsItCooked.Services
             List<CrashEvent> events = null; List<DriveRow> drives = null; List<SystemChange> changes = null;
             FindingInputs found = null;
             var dumps = new List<DumpInfo>();
-            Background("Scanning logs, crash dumps, drives and updates", () =>
+            Background("Scanning", () =>
             {
                 inventory = SystemInfo.Inventory();
                 events = EventScanner.Scan(0);   // everything Windows still has: the range can then change without a new scan
                 try { foreach (var f in Directory.GetFiles(@"C:\Windows\Minidump", "*.dmp")) dumps.Add(DumpAnalyzer.Analyze(f)); }
-                catch { if (!IsAdmin) inventory += "Crash dumps: need administrator mode to read." + Environment.NewLine; }
+                catch { if (!IsAdmin) inventory += "Crash dumps: need admin." + Environment.NewLine; }
                 drives = IsItCooked.Drives.List();
                 found = SystemInfo.Inputs(events, drives, dumps);
                 try { changes = ChangeScanner.Scan(DateTime.Now); } catch { changes = new List<SystemChange>(); }
@@ -102,6 +109,7 @@ namespace IsItCooked.Services
                 Scanning = false;
                 if (!ok) return;
                 Inventory = inventory; Events = events; Dumps = dumps; Drives = drives; Changes = changes; inputs = found; HasScanned = true;
+                ScannedAt = DateTime.Now;
                 OldestData = events.Where(e => e.Category != "Info").Select(e => e.Time).Concat(dumps.Select(d => d.CrashTime ?? d.FileTime))
                     .DefaultIfEmpty(DateTime.Now).Min();
                 var now = DateTime.Now;
@@ -115,7 +123,6 @@ namespace IsItCooked.Services
                 }
                 DrivesChanged?.Invoke();
                 Recompute();
-                Status = HealthSummary.StatusLine(Findings, DateTime.Now);
             });
         }
 
@@ -125,7 +132,7 @@ namespace IsItCooked.Services
             if (inputs != null)
             {
                 var now = DateTime.Now;
-                var x = inputs.WithRange(range.Cutoff(now), range.Phrase(now));
+                var x = inputs.WithRange(range.Cutoff(now));
                 x.Now = now;
                 Findings = FindingRules.Evaluate(x);
             }
@@ -154,7 +161,7 @@ namespace IsItCooked.Services
                 catch (Exception ex) { error = ex.Message; }
                 Ui(() =>
                 {
-                    Status = error == null ? "Ready" : what + " failed: " + error;
+                    Status = error == null ? "" : what + " failed: " + error;
                     if (done != null) done(error == null);
                 });
             });

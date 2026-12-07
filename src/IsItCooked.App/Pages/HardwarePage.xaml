@@ -10,7 +10,7 @@
       <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
-    <c:PageHeader Title="Hardware" Subtitle="Live readings, once a second. Values are current, and the lowest/highest seen since the app started." Margin="0,0,12,0" />
+    <c:PageHeader Title="Hardware" Margin="0,0,12,0" />
     <TabControl x:Name="Tabs" Grid.Row="1" Margin="0,16,0,0" SelectionChanged="Tabs_SelectionChanged" />
   </Grid>
 </Page>

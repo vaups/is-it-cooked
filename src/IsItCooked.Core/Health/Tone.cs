@@ -15,10 +15,16 @@ namespace IsItCooked
             return level >= 3 ? Tone.Bad : level == 2 ? Tone.Warn : level == 1 ? Tone.Info : level == 0 ? Tone.Good : Tone.Muted;
         }
 
-        /// <summary>The headline of an Overview card.</summary>
+        /// <summary>The Overview's verdict.</summary>
         public static string Verdict(int level)
         {
             return level >= 3 ? "Cooked" : level == 2 ? "Getting toasty" : level >= 0 ? "Not cooked" : "Checking...";
+        }
+
+        /// <summary>A status in one word, for screen readers and anywhere colour alone would carry it.</summary>
+        public static string Word(int level)
+        {
+            return level >= 3 ? "Problem" : level == 2 ? "Warning" : level == 1 ? "Note" : level == 0 ? "OK" : "Checking";
         }
     }
 }

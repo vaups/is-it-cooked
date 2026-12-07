@@ -12,16 +12,6 @@ namespace IsItCooked.Pages
 {
     public partial class HardwareTab : UserControl
     {
-        public static readonly IReadOnlyDictionary<string, string> Subtitles = new Dictionary<string, string>
-        {
-            { HardwareSnapshot.Cpu, "Temperature, power, clocks and load for every core. Values: current, and the lowest/highest seen since the app started." },
-            { HardwareSnapshot.Gpu, "Graphics card temperatures (including hot spot and memory), power, clocks, fan and video memory." },
-            { HardwareSnapshot.Memory, "How much RAM is in use. Run the Memory test (Stability tests) to check that it is stable." },
-            { HardwareSnapshot.Storage, "Drive temperatures, remaining life, data written and activity." },
-            { HardwareSnapshot.Power, "CPU and GPU power draw, motherboard voltage rails (+12V, +5V, +3.3V, Vcore) and VRM temperatures." },
-            { HardwareSnapshot.Fans, "Every fan the PC exposes: speed (RPM) and the % it's being driven at. Pumps and AIO controllers show here too." },
-        };
-
         readonly string category;
         readonly MetricTile[] tiles;
         readonly ObservableCollection<SensorRow> rows = new ObservableCollection<SensorRow>();
@@ -34,7 +24,6 @@ namespace IsItCooked.Pages
         {
             InitializeComponent();
             this.category = category;
-            Subtitle.Text = Subtitles[category];
             tiles = HardwareSnapshot.TileLabels[category].Select(label => new MetricTile { Label = label }).ToArray();
             foreach (var t in tiles) Tiles.Children.Add(t);
             SensorTable.ItemsSource = rows;
@@ -53,7 +42,7 @@ namespace IsItCooked.Pages
 
         void ShowRecording()
         {
-            RecordButton.Content = Sensors.Recording ? "● Recording - stop" : "Record to CSV";
+            RecordButton.Content = Sensors.Recording ? "● Stop recording" : "Record";
         }
 
         /// <summary>Called once a second with the latest readings while this tab is showing.</summary>
@@ -76,7 +65,7 @@ namespace IsItCooked.Pages
                 foreach (var r in list) { var row = new SensorRow(r); rows.Add(row); byKey[r.Key] = row; }
             }
             foreach (var r in list) byKey[r.Key].Update(r);
-            NoSensors.Text = list.Count == 0 ? "No sensors of this kind are reported on this PC." : "";
+            NoSensors.Text = list.Count == 0 ? "None" : "";
             NoSensors.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
             if (category == HardwareSnapshot.Cpu)

@@ -25,14 +25,11 @@ namespace IsItCooked.Components
             Refresh();
         }
 
-        /// <summary>Show "12 older events hidden" next to the box (not in Settings).</summary>
+        /// <summary>Show "12 older hidden" next to the box (not in Settings).</summary>
         public bool ShowHiddenCount { get; set; } = true;
 
-        /// <summary>Count app crashes in "older events hidden" (Crashes &amp; errors, when its box is ticked).</summary>
+        /// <summary>Count app crashes in "older hidden" (Crashes &amp; errors, when its box is ticked).</summary>
         public bool IncludeAppCrashes { get; set; }
-
-        /// <summary>The word in front of the box ("Show").</summary>
-        public string Caption { get { return CaptionText.Text; } set { CaptionText.Text = value; CaptionText.Visibility = string.IsNullOrEmpty(value) ? Visibility.Collapsed : Visibility.Visible; } }
 
         /// <summary>One line in the box.</summary>
         public sealed class Item

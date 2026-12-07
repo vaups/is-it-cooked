@@ -52,7 +52,7 @@ namespace IsItCooked.Pages
             StopButton.IsEnabled = running;
             ResultTile.Show(TestView.Result(c != null, running, c == null ? 0 : c.Errors));
             ElapsedTile.Show(TestView.Text("Elapsed", c == null ? "-" : TestView.Elapsed(c.Started), c == null ? "" : c.Phase));
-            WorkTile.Show(TestView.Text("Calculations checked", c == null ? "-" : c.Iterations.ToString("N0"), "verified work units"));
+            WorkTile.Show(TestView.Text("Checked", c == null ? "-" : c.Iterations.ToString("N0"), ""));
 
             if (c != null && c.Cores != null && c.CoreErrors != null && c.CoreMaxMHz != null)
             {
@@ -64,7 +64,6 @@ namespace IsItCooked.Pages
                 }
                 for (int i = 0; i < c.Cores.Count; i++) cores[i].Update(c.CoreErrors[i], c.CoreMaxMHz[i]);
             }
-            NoCores.Visibility = cores.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         public sealed class CoreResult : ObservableObject
@@ -86,7 +85,7 @@ namespace IsItCooked.Pages
             }
 
             /// <summary>What a screen reader says for the row.</summary>
-            public override string ToString() { return Core + ": " + Errors + " error(s)" + (MaxClock == "" ? "" : ", highest clock " + MaxClock); }
+            public override string ToString() { return Core + ": " + Errors + (Errors == "1" ? " error" : " errors") + (MaxClock == "" ? "" : ", max clock " + MaxClock); }
         }
     }
 }

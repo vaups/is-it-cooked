@@ -91,11 +91,10 @@ namespace IsItCooked
 
             var miss = new List<string>();
             if (!CpuSensorsOk && !list.Any(r => r.Device.StartsWith("HWiNFO") && r.Category == "CPU" && r.Type == "Temperature"))
-                miss.Add("CPU temperature and per-core power");
-            if (!list.Any(r => r.Category == "Fans")) miss.Add("fan speeds");
-            if (!list.Any(r => r.Category == "Power" && r.Type == "Voltage")) miss.Add("motherboard voltages");
-            Missing = miss.Count == 0 ? "" : "Not available yet: " + string.Join(", ", miss.ToArray()) + ". " +
-                (PawnIoInstalled ? "Run the app as administrator." : "Install the PawnIO driver (button above) or run HWiNFO64 with Shared Memory Support.");
+                miss.Add("CPU temperature");
+            if (!list.Any(r => r.Category == "Fans")) miss.Add("fans");
+            if (!list.Any(r => r.Category == "Power" && r.Type == "Voltage")) miss.Add("voltages");
+            Missing = miss.Count == 0 ? "" : "Missing: " + string.Join(", ", miss.ToArray()) + (PawnIoInstalled ? ". Needs admin." : "");
             return list;
         }
 

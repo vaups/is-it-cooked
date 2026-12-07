@@ -200,7 +200,7 @@ namespace IsItCooked.Tests
             CollectionAssert.AreEqual(new[] { "since:gpu-10de-2702", "since:bios", "since:windows" }, options.Select(o => o.Id).ToArray());
             Assert.AreEqual("Since NVIDIA driver 581.80 (Nov 20)", options[0].Label);
             Assert.AreEqual("Since BIOS F13e (Nov 2)", options[1].Label);
-            Assert.AreEqual("Since the last Windows upgrade (Oct 15)", options[2].Label);
+            Assert.AreEqual("Since the Windows upgrade (Oct 15)", options[2].Label);
             Assert.AreEqual(0, ChangeHistory.SinceOptions(null, Now).Count);
         }
 

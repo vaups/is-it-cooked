@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -33,8 +34,6 @@ namespace IsItCooked.Tests
             Assert.IsNull(r.ChangeKey);
             Assert.IsFalse(r.NeedsResolving);
             Assert.AreEqual(new DateTime(2026, 11, 20), r.Cutoff(Now));
-            Assert.AreEqual("since Nov 20", r.Phrase(Now));
-            Assert.AreEqual("since Nov 20, 2025", TimeRange.OnDate(new DateTime(2025, 11, 20)).Phrase(Now));
 
             var back = TimeRange.Parse("since:2026-11-20");
             Assert.AreEqual(r.Id, back.Id);
@@ -42,11 +41,9 @@ namespace IsItCooked.Tests
         }
 
         [TestMethod]
-        public void PresetsReadAsSentences()
+        public void PresetsHaveShortLabels()
         {
-            Assert.AreEqual("in the last 30 days", TimeRange.Month.Phrase(Now));
-            Assert.AreEqual("in the last 24 hours", TimeRange.Day.Phrase(Now));
-            Assert.AreEqual("on record", TimeRange.Everything.Phrase(Now));
+            CollectionAssert.AreEqual(new[] { "24 hours", "7 days", "30 days", "90 days", "180 days", "All time" }, TimeRange.Presets.Select(p => p.Label).ToArray());
             Assert.IsFalse(TimeRange.Month.IsSince);
         }
 
@@ -59,14 +56,12 @@ namespace IsItCooked.Tests
             Assert.AreEqual("since:gpu-10de-2702", r.Id);
             Assert.AreEqual("Since NVIDIA driver 581.80 (Nov 20)", r.Label);
             Assert.AreEqual(cur.Time, r.Cutoff(Now));
-            Assert.AreEqual("since Nov 20", r.Phrase(Now));
 
             // What the app reads from Settings at start, before the scan has dated anything.
             var saved = TimeRange.Parse(r.Id);
             Assert.IsTrue(saved.NeedsResolving);
-            Assert.AreEqual("Since the GPU driver install", saved.Label);
+            Assert.AreEqual("Since the GPU driver", saved.Label);
             Assert.AreEqual(TimeRange.Default.Cutoff(Now), saved.Cutoff(Now));
-            Assert.AreEqual("in the last 180 days", saved.Phrase(Now));
 
             Assert.AreEqual(cur.Time, saved.Resolve(new[] { old, cur }, Now).Start);
             Assert.IsNull(saved.Resolve(new[] { old }, Now), "that driver isn't in use any more");
@@ -81,7 +76,7 @@ namespace IsItCooked.Tests
             Assert.AreSame(TimeRange.Default, TimeRange.Parse("since:gpu-zzzz-1234"));
             Assert.AreSame(TimeRange.Default, TimeRange.Parse("since:windows-update"), "monthly updates are markers, not ranges");
             Assert.AreEqual("since:windows", TimeRange.Parse("SINCE:Windows").Id);
-            Assert.AreEqual("Since the last Windows upgrade", TimeRange.Parse("since:windows").Label);
+            Assert.AreEqual("Since the Windows upgrade", TimeRange.Parse("since:windows").Label);
             Assert.AreEqual("since:bios", TimeRange.Parse("since:bios").Id);
         }
 
@@ -99,6 +94,7 @@ namespace IsItCooked.Tests
             Assert.AreEqual("2 years", Dates.Span(TimeSpan.FromDays(800)));
             Assert.AreEqual("1 event", Dates.Count(1, "event"));
             Assert.AreEqual("0 events", Dates.Count(0, "event"));
+            Assert.AreEqual("2 GPU crashes", Dates.Count(2, "GPU crash", "GPU crashes"));
         }
     }
 }

@@ -45,11 +45,22 @@ namespace IsItCooked
             }
         }
 
-        /// <summary>For "Since ..." labels: "NVIDIA driver 621.47 (Dec 6)", "the last Windows upgrade (Jan 30, 2025)".</summary>
+        /// <summary>For "Since ..." labels: "NVIDIA driver 621.47 (Dec 6)", "the Windows upgrade (Jan 30, 2025)".</summary>
         public string SinceText(DateTime now)
         {
             string when = Dates.Short(Time, now);
-            return Kind == ChangeKind.WindowsUpgrade ? "the last Windows upgrade (" + when + ")" : Name + " (" + when + ")";
+            return Kind == ChangeKind.WindowsUpgrade ? "the Windows upgrade (" + when + ")" : Name + " (" + when + ")";
+        }
+
+        /// <summary>"NVIDIA driver 621.47 installed", "BIOS F13e first seen", "Windows upgraded": for a timeline column, which already gives the day.</summary>
+        public string Short()
+        {
+            switch (Kind)
+            {
+                case ChangeKind.WindowsUpgrade: return "Windows upgraded";
+                case ChangeKind.WindowsUpdate: return Name;
+                default: return Name + (Approximate ? " first seen" : " installed");
+            }
         }
 
         /// <summary>"NVIDIA driver 621.47 installed Dec 6, 02:27" and so on, for a tooltip or list line.</summary>
@@ -76,9 +87,9 @@ namespace IsItCooked
         /// <summary>A "since" label for a change that hasn't been dated yet.</summary>
         public static string DescribeKey(string key)
         {
-            if (key == WindowsKey) return "the last Windows upgrade";
+            if (key == WindowsKey) return "the Windows upgrade";
             if (key == BiosKey) return "the BIOS update";
-            return "the GPU driver install";
+            return "the GPU driver";
         }
     }
 

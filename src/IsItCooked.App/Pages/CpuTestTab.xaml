@@ -6,19 +6,17 @@
              xmlns:c="clr-namespace:IsItCooked.Components">
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
     <StackPanel Margin="0,12,16,24">
-      <TextBlock Text="CPU stability test" Style="{StaticResource SectionTitle}" Margin="0,4,0,6" />
-      <TextBlock Style="{StaticResource Muted}"
-                 Text="Every calculation has a known right answer - one wrong answer means the CPU (or its overclock/undervolt) is unstable. Save your work first: an unstable PC may crash." />
+      <TextBlock Text="Save your work first. An unstable PC may crash." Foreground="{x:Static c:Brand.Warn}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0" />
 
       <StackPanel Margin="0,14,0,0">
-        <RadioButton x:Name="AllCores" GroupName="CpuMode" IsChecked="True" Content="All cores - maximum heat and load" Margin="0,0,0,6" Checked="Mode_Changed" />
-        <RadioButton x:Name="OneCore" GroupName="CpuMode" Content="One core at a time - best for finding a weak core (Curve Optimizer / PBO)" Checked="Mode_Changed" />
+        <RadioButton x:Name="AllCores" GroupName="CpuMode" IsChecked="True" Content="All cores" ToolTip="Maximum heat and load" Margin="0,0,0,6" Checked="Mode_Changed" />
+        <RadioButton x:Name="OneCore" GroupName="CpuMode" Content="One core at a time" ToolTip="Finds a weak core (Curve Optimizer, PBO)" Checked="Mode_Changed" />
       </StackPanel>
 
       <WrapPanel Style="{StaticResource Toolbar}">
-        <TextBlock Text="Run for (minutes)" Style="{StaticResource FieldLabel}" Margin="0,0,8,8" />
+        <TextBlock Text="Minutes" Style="{StaticResource FieldLabel}" Margin="0,0,8,8" />
         <ui:NumberBox x:Name="Minutes" Minimum="1" Maximum="1440" Value="30" MaxDecimalPlaces="0" Width="130" Margin="0,0,20,8"
-                      ClearButtonEnabled="False" AutomationProperties.Name="Run for (minutes)" />
+                      ClearButtonEnabled="False" AutomationProperties.Name="Minutes" />
         <TextBlock Text="Seconds per core" Style="{StaticResource FieldLabel}" Margin="0,0,8,8" />
         <ui:NumberBox x:Name="SecondsPerCore" Minimum="5" Maximum="3600" Value="60" MaxDecimalPlaces="0" Width="130" Margin="0,0,20,8"
                       ClearButtonEnabled="False" IsEnabled="False" AutomationProperties.Name="Seconds per core" />
@@ -29,7 +27,7 @@
       <WrapPanel Margin="0,8,0,0">
         <c:MetricTile x:Name="ResultTile" Label="Result" Width="240" />
         <c:MetricTile x:Name="ElapsedTile" Label="Elapsed" Width="240" />
-        <c:MetricTile x:Name="WorkTile" Label="Calculations checked" Width="240" />
+        <c:MetricTile x:Name="WorkTile" Label="Checked" Width="240" />
       </WrapPanel>
 
       <TextBlock Text="Cores" Style="{StaticResource SectionTitle}" Margin="0,8,0,10" />
@@ -37,7 +35,7 @@
                 AutomationProperties.Name="Cores">
         <DataGrid.Columns>
           <DataGridTextColumn Header="Core" Binding="{Binding Core}" Width="*" />
-          <DataGridTextColumn Header="Logical CPUs" Binding="{Binding Logical}" Width="1.3*" />
+          <DataGridTextColumn Header="Threads" Binding="{Binding Logical}" Width="1.3*" />
           <DataGridTextColumn Header="Errors" Binding="{Binding Errors}" Width="*">
             <DataGridTextColumn.ElementStyle>
               <Style TargetType="TextBlock">
@@ -46,10 +44,9 @@
               </Style>
             </DataGridTextColumn.ElementStyle>
           </DataGridTextColumn>
-          <DataGridTextColumn Header="Highest clock seen" Binding="{Binding MaxClock}" Width="1.6*" />
+          <DataGridTextColumn Header="Max clock" Binding="{Binding MaxClock}" Width="1.6*" />
         </DataGrid.Columns>
       </DataGrid>
-      <TextBlock x:Name="NoCores" Text="Per-core results appear here once the test starts." Style="{StaticResource Muted}" Margin="0,6,0,0" />
 
       <TextBlock Text="Log" Style="{StaticResource SectionTitle}" Margin="0,20,0,10" />
       <TextBox x:Name="Log" Style="{StaticResource LogBox}" Height="240" AutomationProperties.Name="CPU test log" />

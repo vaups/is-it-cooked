@@ -16,7 +16,7 @@ namespace IsItCooked.Services
     {
         UpdateInfo pending;
         bool busy, checking, bannerVisible;
-        string bannerText = "", installText = "Update now", statusText = "You have version " + Updater.Current + ".";
+        string bannerText = "", installText = "Update now", statusText = "Version " + Updater.Current;
         Tone statusTone = Tone.Muted;
 
         public UpdateService()
@@ -35,7 +35,7 @@ namespace IsItCooked.Services
         public UpdateInfo Pending { get { return pending; } }
         public bool IsAvailable { get { return pending != null; } }
         /// <summary>The sidebar notice.</summary>
-        public string LinkText { get { return pending == null ? "" : "● Update available: " + pending.Version; } }
+        public string LinkText { get { return pending == null ? "" : "● Update " + pending.Version; } }
         public bool BannerVisible { get { return bannerVisible; } set { SetProperty(ref bannerVisible, value); } }
         public string BannerText { get { return bannerText; } private set { SetProperty(ref bannerText, value); } }
         /// <summary>"Update now", or "Try again" after a failed attempt.</summary>
@@ -63,7 +63,7 @@ namespace IsItCooked.Services
             if (busy || checking) return;
             checking = true;
             Refresh();
-            if (manual) SetStatus("Checking GitHub for a newer version...", Tone.Muted);
+            if (manual) SetStatus("Checking...", Tone.Muted);
             var t = new Thread(() =>
             {
                 UpdateInfo u = null; string error = null;
@@ -74,7 +74,7 @@ namespace IsItCooked.Services
                     checking = false;
                     Refresh();
                     if (error != null) { if (manual) SetStatus("Couldn't reach GitHub: " + error, Tone.Warn); return; }
-                    if (u == null) { if (manual) SetStatus("You're up to date: version " + Updater.Current + " is the latest.", Tone.Good); return; }
+                    if (u == null) { if (manual) SetStatus("Up to date (" + Updater.Current + ")", Tone.Good); return; }
                     Show(u, manual);
                 });
             });
@@ -86,9 +86,9 @@ namespace IsItCooked.Services
         void Show(UpdateInfo u, bool manual)
         {
             pending = u;
-            BannerText = "Version " + u.Version + " is out. You have " + Updater.Current + ".";
+            BannerText = "Version " + u.Version + " is out.";
             InstallText = "Update now";
-            SetStatus("Version " + u.Version + " is available. You have " + Updater.Current + ".", Tone.Accent);
+            SetStatus(u.Version + " is out (you have " + Updater.Current + ")", Tone.Accent);
             if (!manual) BannerVisible = true;   // a manual check is answered where it was asked, in Settings
             Refresh();
         }
@@ -100,7 +100,7 @@ namespace IsItCooked.Services
             if (u == null || busy) return;
             if (u.AssetUrl == null || string.IsNullOrEmpty(u.Sha256)) { Links.Open(u.PageUrl); return; }   // nothing we can verify: let the user download it
             if (AppState.Current.Tests.AnyRunning &&
-                !await Dialogs.Confirm("Is It Cooked? update", "A stability test is running. Updating closes the app and stops it.\n\nUpdate now anyway?", "Update now", "Cancel"))
+                !await Dialogs.Confirm("Update", "A test is running. Updating stops it.", "Update now", "Cancel"))
                 return;
 
             busy = true;
@@ -108,10 +108,10 @@ namespace IsItCooked.Services
             Refresh();
             string last = "";
             Action<string> log = s => { last = s; AppState.Ui(() => SetStatus(s, Tone.Muted)); };
-            string file = await Task.Run(() => Updater.Download(u, log, pct => AppState.Ui(() => BannerText = "Downloading version " + u.Version + "...  " + pct + "%")));
+            string file = await Task.Run(() => Updater.Download(u, log, pct => AppState.Ui(() => BannerText = "Downloading " + u.Version + "...  " + pct + "%")));
             if (file != null)
             {
-                BannerText = "Installing version " + u.Version + ". The app will close and reopen...";
+                BannerText = "Installing " + u.Version + ". Restarting...";
                 if (Updater.Apply(file, s => last = s))
                 {
                     var w = Application.Current == null ? null : Application.Current.MainWindow;

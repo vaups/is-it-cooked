@@ -76,7 +76,8 @@ namespace IsItCooked
                 Native.KeepAwake(false);
                 var whea = CpuTest.WheaSince(Started);
                 foreach (var w in whea) Log("WHEA during test: " + w);
-                Log(string.Format("Memory test finished after {0:hh\\:mm\\:ss}, {1} pass(es): {2} error(s). {3}", DateTime.Now - Started, Pass, Errors,
+                Log(string.Format("Memory test finished after {0:hh\\:mm\\:ss}, {1}: {2}. {3}", DateTime.Now - Started, Dates.Count(Pass, "pass", "passes"),
+                    Dates.Count((int)Math.Min(Errors, int.MaxValue), "error"),
                     Errors == 0 && whea.Count == 0 ? "PASS" : "FAIL - RAM/memory controller is not stable at these settings"));
                 Running = false; Phase = "Done";
             }
@@ -121,8 +122,8 @@ namespace IsItCooked
             {
                 ulong diff = expected ^ actual; int bits = 0;
                 for (ulong d = diff; d != 0; d &= d - 1) bits++;
-                Log(string.Format("ERROR pass {0} [{1}] at {2:N0} MB + 0x{3:X}: expected {4:X16} got {5:X16} ({6} bit(s) flipped, mask {7:X16})",
-                    Pass, pattern, block, index * 8, expected, actual, bits, diff));
+                Log(string.Format("ERROR pass {0} [{1}] at {2:N0} MB + 0x{3:X}: expected {4:X16} got {5:X16} ({6} flipped, mask {7:X16})",
+                    Pass, pattern, block, index * 8, expected, actual, Dates.Count(bits, "bit"), diff));
             }
         }
 

@@ -86,7 +86,7 @@ namespace IsItCooked.Tests
             Assert.AreEqual("64.0 °C", Tile(s, "Storage", "Hottest drive").Value);
             Assert.AreEqual("Samsung SSD 990 PRO", Tile(s, "Storage", "Hottest drive").Sub);
             Assert.AreEqual(Tone.Warn, Tile(s, "Storage", "Hottest drive").Tone);
-            Assert.AreEqual(Tone.Warn, Tile(s, "Storage", "Lowest life left").Tone);   // 45 % left: amber
+            Assert.AreEqual(Tone.Warn, Tile(s, "Storage", "Life left").Tone);   // 45 % left: amber
             Assert.AreEqual("3.00 TB", Tile(s, "Storage", "Total written").Value);
             Assert.AreEqual("260 W", Tile(s, "Power", "CPU + GPU").Value);
             Assert.AreEqual(Tone.Bad, Tile(s, "Power", "+12V rail").Tone);
@@ -100,21 +100,24 @@ namespace IsItCooked.Tests
         {
             var s = HardwareSnapshot.From(GamingPc(), new List<int[]>());
             Assert.AreEqual(2, s.Temperatures.Level);
-            Assert.AreEqual("Getting toasty", s.Temperatures.Headline);
-            Assert.AreEqual("CPU 72.0 °C, GPU 83.0 °C, hot spot 96.0 °C, drive 64.0 °C.", s.Temperatures.Detail);
+            Assert.AreEqual("CPU 72° · GPU 83° · Drive 64°", s.Temperatures.Headline);
+            Assert.AreEqual("", s.Temperatures.Detail);
 
             var hot = GamingPc(); hot.Add(R("Storage", "Old HDD", "Temperature", "Temperature", 71, "°C"));
             Assert.AreEqual(3, HardwareSnapshot.From(hot, new List<int[]>()).Temperatures.Level);
         }
 
         [TestMethod]
-        public void MissingCpuTemperatureSaysWhy()
+        public void MissingCpuTemperatureLinksToTheFix()
         {
             var s = HardwareSnapshot.From(new List<Reading> { R("GPU", "NVIDIA GeForce RTX 4070", "Temperature", "GPU Core", 60, "°C") }, new List<int[]>());
             Assert.AreEqual(0, s.Temperatures.Level);
-            StringAssert.Contains(s.Temperatures.Detail, "CPU temperature needs the sensor driver");
-            StringAssert.StartsWith(s.Temperatures.Detail, "GPU 60.0 °C.");
-            StringAssert.StartsWith(HardwareSnapshot.From(new List<Reading>(), new List<int[]>()).Temperatures.Detail, "No temperatures reported yet.");
+            Assert.AreEqual("GPU 60°", s.Temperatures.Headline);
+            Assert.AreEqual("CPU: turn on", s.Temperatures.Detail);
+            Assert.AreEqual("hardware/cpu", s.Temperatures.Link);
+            var none = HardwareSnapshot.From(new List<Reading>(), new List<int[]>()).Temperatures;
+            Assert.AreEqual("No data", none.Headline);
+            Assert.AreEqual(Levels.Unknown, none.Level);
         }
 
         [TestMethod]

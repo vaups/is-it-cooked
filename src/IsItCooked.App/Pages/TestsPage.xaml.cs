@@ -22,17 +22,17 @@ namespace IsItCooked.Pages
         public static TileState Result(bool hasRun, bool running, long errors)
         {
             var t = new TileState { Label = "Result" };
-            if (!hasRun) { t.Value = "Not run"; t.Sub = "press Start"; t.Tone = Tone.Muted; }
+            if (!hasRun) { t.Value = "Not run"; t.Sub = ""; t.Tone = Tone.Muted; }
             else if (running)
             {
-                t.Value = errors == 0 ? "Running..." : "ERRORS";
-                t.Sub = errors == 0 ? "no errors so far" : errors + " error(s) - unstable";
+                t.Value = errors == 0 ? "Running..." : "Unstable";
+                t.Sub = errors == 0 ? "" : Dates.Count(errors, "error");
                 t.Tone = errors == 0 ? Tone.Accent : Tone.Bad;
             }
             else
             {
                 t.Value = errors == 0 ? "PASS" : "FAIL";
-                t.Sub = errors == 0 ? "no errors found" : errors + " error(s) - see log";
+                t.Sub = errors == 0 ? "" : Dates.Count(errors, "error");
                 t.Tone = errors == 0 ? Tone.Good : Tone.Bad;
             }
             return t;

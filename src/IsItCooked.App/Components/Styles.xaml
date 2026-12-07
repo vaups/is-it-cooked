@@ -5,6 +5,7 @@
                     xmlns:c="clr-namespace:IsItCooked.Components">
 
   <c:ToneBrushConverter x:Key="ToneBrush" />
+  <c:ToneSymbolConverter x:Key="ToneSymbol" />
   <c:UpperConverter x:Key="Upper" />
   <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
@@ -52,6 +53,42 @@
   <Style x:Key="Toolbar" TargetType="WrapPanel">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Margin" Value="0,16,0,0" />
+  </Style>
+
+  <!-- A line that shows more when clicked ("What we found"): the header is the whole line, the content appears under it.
+       Click, Enter or Space opens and closes it; screen readers hear "collapsed" / "expanded". -->
+  <Style x:Key="Disclosure" TargetType="Expander">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Expander">
+          <StackPanel>
+            <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                          Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}" Cursor="Hand"
+                          AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}" HorizontalContentAlignment="Stretch">
+              <ToggleButton.Template>
+                <ControlTemplate TargetType="ToggleButton">
+                  <Border x:Name="Back" Background="Transparent" CornerRadius="4" Padding="4,3">
+                    <ContentPresenter HorizontalAlignment="Stretch" />
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                      <Setter TargetName="Back" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                    </Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </ToggleButton.Template>
+            </ToggleButton>
+            <ContentPresenter x:Name="Body" Visibility="Collapsed" Margin="4,0,4,6" />
+          </StackPanel>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsExpanded" Value="True">
+              <Setter TargetName="Body" Property="Visibility" Value="Visible" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
   </Style>
 
 </ResourceDictionary>

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using IsItCooked.Components;
 using IsItCooked.Services;
@@ -21,7 +22,10 @@ namespace IsItCooked.Pages
             InitializeComponent();
             cards = Cards.Children.OfType<StatusCard>().ToArray();
             for (int i = 0; i < cards.Length; i++)
-                cards[i].Show(new CardState(HealthSummary.CardTitles[i], Levels.Unknown, ""));
+            {
+                cards[i].Show(new CardState(HealthSummary.CardTitles[i], Levels.Unknown, Levels.Verdict(Levels.Unknown)));
+                cards[i].LinkClicked += State.OpenPage;
+            }
 
             State.ResultsChanged += ShowScan;
             State.Sensors.Updated += ShowTemperatures;
@@ -38,15 +42,20 @@ namespace IsItCooked.Pages
             if (!State.HasScanned) return;
             var now = DateTime.Now;
             var range = State.Range;
-            Header.Title = HealthSummary.VerdictTitle(State.Findings);
-            foreach (var card in HealthSummary.Cards(State.Findings, range.Phrase(now)))
+            VerdictText.Text = HealthSummary.Verdict(State.Findings);
+            VerdictText.Foreground = Brand.For(Levels.ToTone(HealthSummary.WorstLevel(State.Findings)));
+            ToFixText.Text = HealthSummary.ToFixLine(State.Findings);
+            ToFixText.Visibility = ToFixText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ScannedText.Text = HealthSummary.Scanned(State.ScannedAt);
+            foreach (var card in HealthSummary.Cards(State.Findings))
             {
                 int i = Array.IndexOf(HealthSummary.CardTitles, card.Title);
                 if (i >= 0) cards[i].Show(card);
             }
-            FindingsList.ItemsSource = State.Findings.Select(f => new FindingView(f)).ToList();
-            NothingYet.Text = State.Findings.Count == 0 ? "Nothing to report." : "";
-            NothingYet.Visibility = State.Findings.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            var toFix = HealthSummary.ToFix(State.Findings);
+            FindingsList.ItemsSource = toFix.Select(f => new FindingView(f)).ToList();
+            NothingYet.Visibility = Visibility.Collapsed;
+            FoundSection.Visibility = toFix.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
             Inventory.Text = State.Inventory.TrimEnd();
 
             var cutoff = range.Cutoff(now);
@@ -61,6 +70,8 @@ namespace IsItCooked.Pages
             InsightPanel.Visibility = insight == null ? Visibility.Collapsed : Visibility.Visible;
             if (insight == null) return;
             InsightText.Text = insight.Text;
+            InsightText.ToolTip = insight.Detail;
+            AutomationProperties.SetHelpText(InsightText, insight.Detail);
             InsightStrip.Background = Brand.For(insight.Tone);
             // Already showing only the events since that change: no need for the button.
             var since = TimeRange.SinceChange(insight.Change, DateTime.Now);
@@ -105,9 +116,9 @@ namespace IsItCooked.Pages
             try
             {
                 File.WriteAllText(dlg.FileName, HealthReport.Build(input));
-                State.Status = "Report saved to " + dlg.FileName;
+                State.Status = "Saved to " + dlg.FileName;
             }
-            catch (Exception ex) { State.Status = "Couldn't save the report: " + ex.Message; }
+            catch (Exception ex) { State.Status = "Couldn't save: " + ex.Message; }
         }
 
         /// <summary>A finding as the list shows it (bindings need properties).</summary>
@@ -116,7 +127,6 @@ namespace IsItCooked.Pages
             public FindingView(Finding f) { Title = f.Title; Detail = f.Detail ?? ""; Tone = Levels.ToTone(f.Level); }
             public string Title { get; }
             public string Detail { get; }
-            public bool HasDetail { get { return Detail.Length > 0; } }
             public Tone Tone { get; }
         }
     }

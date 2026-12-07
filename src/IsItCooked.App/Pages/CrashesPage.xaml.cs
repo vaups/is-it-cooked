@@ -32,7 +32,7 @@ namespace IsItCooked.Pages
             rows = CrashList.Build(State.Events, State.Dumps, cutoff, AppCrashes.IsChecked == true);
             Table.ItemsSource = rows;
             TimelinePanel.Show(CrashTimeline.Build(rows, State.Changes, cutoff, now), now);
-            Details.Text = rows.Count == 0 ? "Nothing recorded " + State.Range.Phrase(now) + "." : "Select a row to see the details.";
+            Details.Text = rows.Count == 0 ? "None" : "";
         }
 
         /// <summary>Selects the newest row between the two times and scrolls to it (a click on a timeline bar).</summary>
@@ -41,7 +41,7 @@ namespace IsItCooked.Pages
             var row = rows.FirstOrDefault(r => r.Time >= from && r.Time < to);
             if (row == null)
             {
-                Details.Text = "Nothing recorded between " + from.ToString("MMM d, HH:mm") + " and " + to.ToString("MMM d, HH:mm") + ".";
+                Details.Text = "None in this period";
                 return;
             }
             Table.SelectedItem = row;

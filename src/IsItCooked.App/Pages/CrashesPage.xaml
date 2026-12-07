@@ -17,18 +17,17 @@
       <RowDefinition Height="2*" MinHeight="80" />
     </Grid.RowDefinitions>
 
-    <c:PageHeader Title="Crashes &amp; errors"
-                  Subtitle="Blue screens, hard resets, GPU driver errors and hardware/disk errors from Windows' logs. Click a row for details." />
+    <c:PageHeader Title="Crashes &amp; errors" />
 
     <WrapPanel Grid.Row="1" Style="{StaticResource Toolbar}" Margin="0,16,0,8">
       <c:RangePicker x:Name="RangeBar" Margin="0,0,16,0" />
       <ui:Button x:Name="RescanButton" Content="Rescan" Icon="{ui:SymbolIcon ArrowSync24}" Margin="0,0,8,8" Click="Rescan_Click" />
-      <ui:Button Content="Open a dump file..." Icon="{ui:SymbolIcon FolderOpen24}" Margin="0,0,8,8" Click="OpenDump_Click" />
-      <CheckBox x:Name="AppCrashes" Content="Include app crashes" Margin="8,0,0,8" VerticalAlignment="Center"
+      <ui:Button Content="Open dump..." Icon="{ui:SymbolIcon FolderOpen24}" Margin="0,0,8,8" Click="OpenDump_Click" />
+      <CheckBox x:Name="AppCrashes" Content="App crashes" Margin="8,0,0,8" VerticalAlignment="Center"
                 Checked="AppCrashes_Changed" Unchecked="AppCrashes_Changed" />
     </WrapPanel>
 
-    <c:TimelineView x:Name="TimelinePanel" Grid.Row="2" Margin="0,0,0,12" Compact="True" HintText="Click a bar to jump to its events" />
+    <c:TimelineView x:Name="TimelinePanel" Grid.Row="2" Margin="0,0,0,12" Compact="True" />
 
     <DataGrid x:Name="Table" Grid.Row="3" Style="{StaticResource Table}" SelectionChanged="Table_SelectionChanged"
               AutomationProperties.Name="Crashes and errors">

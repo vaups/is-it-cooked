@@ -12,7 +12,7 @@
   </Page.Resources>
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
     <StackPanel Margin="{StaticResource PageMargin}" MaxWidth="820" HorizontalAlignment="Left">
-      <c:PageHeader x:Name="Header" Subtitle="Free and open source, for anyone who wants to know why their PC misbehaves." />
+      <c:PageHeader Title="About" />
 
       <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
         <Image Source="pack://application:,,,/Assets/logo-256.png" Width="96" Height="96" RenderOptions.BitmapScalingMode="HighQuality"
@@ -26,25 +26,21 @@
       <WrapPanel Margin="0,20,0,0">
         <ui:Button x:Name="KoFi" Content="&#x2665;  Support on Ko-fi" Foreground="White" Background="{x:Static c:Brand.KoFi}"
                    MouseOverBackground="#FFFF807D" PressedBackground="#FFE5524F" BorderThickness="0" Margin="0,0,8,8" Click="KoFi_Click" />
-        <ui:Button Content="View on GitHub" Icon="{ui:SymbolIcon Code24}" Margin="0,0,8,8" Click="GitHub_Click" />
+        <ui:Button Content="GitHub" Icon="{ui:SymbolIcon Code24}" Margin="0,0,8,8" Click="GitHub_Click" />
         <ui:Button Content="Tutorial" Icon="{ui:SymbolIcon BookOpen24}" Margin="0,0,8,8" Click="Tutorial_Click" />
         <ui:Button Content="Report a problem" Icon="{ui:SymbolIcon Bug24}" Margin="0,0,8,8" Click="Report_Click" />
       </WrapPanel>
 
-      <TextBlock Text="Support the project" Style="{StaticResource SectionTitle}" />
-      <TextBlock Style="{StaticResource AboutSection}"
-                 Text="Is It Cooked? is free and always will be. If it helped you track down a crash or saved you a trip to the repair shop, a coffee on Ko-fi keeps it going. Testing it on your hardware and reporting bugs helps just as much." />
-
-      <TextBlock Text="Your privacy" Style="{StaticResource SectionTitle}" />
-      <TextBlock Style="{StaticResource AboutSection}"
-                 Text="No telemetry, no accounts, no ads: nothing about your PC is sent anywhere. When it starts, the app asks GitHub for the latest version number (you can turn that off in Settings). It downloads only when you click: an update, checked against the SHA-256 checksum GitHub publishes for it, or the optional PawnIO sensor driver, whose digital signature is checked. Nothing runs unless it passes." />
+      <TextBlock Text="Privacy" Style="{StaticResource SectionTitle}" />
+      <TextBlock Style="{StaticResource AboutSection}" Text="No telemetry, no accounts. Nothing about your PC is sent."
+                 ToolTip="The app asks GitHub for the latest version number (off in Settings). Updates and the PawnIO driver download only when you click, and are checked before they run." />
 
       <TextBlock Text="License" Style="{StaticResource SectionTitle}" />
-      <TextBlock x:Name="LicenseText" Style="{StaticResource AboutSection}" />
+      <TextBlock Style="{StaticResource AboutSection}" Text="GPL-3.0-or-later. Free software, no warranty. Source on GitHub." />
 
       <TextBlock Text="Built with" Style="{StaticResource SectionTitle}" />
       <TextBlock Style="{StaticResource AboutSection}"
-                 Text="WPF UI and CommunityToolkit.Mvvm (MIT), LibreHardwareMonitorLib, DiskInfoToolkit, RAMSPDToolkit and BlackSharp (MPL-2.0), HidSharp (Apache-2.0) and Microsoft .NET libraries (MIT). Optional sensor driver: PawnIO (GPL-2.0). Details and source links: THIRD-PARTY-NOTICES.md on GitHub." />
+                 Text="WPF UI, CommunityToolkit.Mvvm (MIT) · LibreHardwareMonitorLib, DiskInfoToolkit, RAMSPDToolkit, BlackSharp (MPL-2.0) · HidSharp (Apache-2.0) · .NET (MIT) · PawnIO, optional (GPL-2.0). Notices: THIRD-PARTY-NOTICES.md" />
     </StackPanel>
   </ScrollViewer>
 </Page>

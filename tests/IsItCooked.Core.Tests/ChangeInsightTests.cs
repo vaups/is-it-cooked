@@ -42,7 +42,8 @@ namespace IsItCooked.Tests
             Assert.AreSame(driver, insight.Change);
             Assert.IsTrue(insight.Better);
             Assert.AreEqual(Tone.Good, insight.Tone);
-            Assert.AreEqual("No GPU crashes since you installed NVIDIA driver 581.80 on Nov 20 (15 days ago). There were 3 in the 16 days before.", insight.Text);
+            Assert.AreEqual("No GPU crashes since NVIDIA driver 581.80 (Nov 20)", insight.Text);
+            Assert.AreEqual("3 in the 16 days before.", insight.Detail);
 
             // A GPU driver crash dump after the install means it didn't stop.
             dumps.Add(new DumpInfo { FileTime = new DateTime(2026, 12, 3), FaultModule = "nvlddmkm.sys" });
@@ -57,7 +58,8 @@ namespace IsItCooked.Tests
             Assert.IsNotNull(insight);
             Assert.IsFalse(insight.Better);
             Assert.AreEqual(Tone.Warn, insight.Tone);
-            Assert.AreEqual("2 GPU crashes since you installed NVIDIA driver 581.80 on Nov 20, and none in the 16 days before. The new driver may be the cause.", insight.Text);
+            Assert.AreEqual("2 GPU crashes since NVIDIA driver 581.80 (Nov 20), none before", insight.Text);
+            Assert.AreEqual("None in the 16 days before. The new driver may be the cause.", insight.Detail);
 
             Assert.IsNull(ChangeInsight.Find(events, null, new[] { Driver(Installed) }, new DateTime(2026, 11, 15), Now),
                           "the logs don't reach back far enough to say there were none before");
@@ -78,7 +80,8 @@ namespace IsItCooked.Tests
         {
             var events = new List<CrashEvent> { Gpu(new DateTime(2026, 11, 10)) };
             var insight = ChangeInsight.Find(events, null, new[] { Driver(Installed, approximate: true) }, LongAgo, Now);
-            Assert.AreEqual("No GPU crashes since NVIDIA driver 581.80 was first seen on Nov 20 (15 days ago). There was 1 in the 16 days before.", insight.Text);
+            Assert.AreEqual("No GPU crashes since NVIDIA driver 581.80 (Nov 20)", insight.Text);
+            Assert.AreEqual("1 in the 16 days before. Date: when the app first saw it.", insight.Detail);
         }
 
         [TestMethod]
@@ -95,7 +98,8 @@ namespace IsItCooked.Tests
             var events = new List<CrashEvent> { Bsod(new DateTime(2026, 10, 10)), Bsod(new DateTime(2026, 10, 20)) };
             var insight = ChangeInsight.Find(events, null, changes, LongAgo, Now);
             Assert.AreSame(upgrade, insight.Change, "monthly updates and BIOS versions no longer in use are not compared");
-            Assert.AreEqual("No crashes since the Windows upgrade on Nov 1 (35 days ago). There were 2 in the 36 days before.", insight.Text);
+            Assert.AreEqual("No crashes since the Windows upgrade (Nov 1)", insight.Text);
+            Assert.AreEqual("2 in the 36 days before.", insight.Detail);
         }
     }
 }
