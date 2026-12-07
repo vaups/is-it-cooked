@@ -75,9 +75,9 @@ namespace IsItCooked.Tests
         }
 
         [TestMethod]
-        public void TimeRangesParseAndDefaultToAYear()
+        public void TimeRangesParseAndDefaultTo180Days()
         {
-            Assert.AreSame(TimeRange.Year, TimeRange.Default);
+            Assert.AreSame(TimeRange.HalfYear, TimeRange.Default);
             Assert.AreSame(TimeRange.Week, TimeRange.Parse("7d"));
             Assert.AreSame(TimeRange.Everything, TimeRange.Parse(" ALL "));
             Assert.AreSame(TimeRange.Default, TimeRange.Parse(null));
@@ -85,10 +85,8 @@ namespace IsItCooked.Tests
             var now = new DateTime(2026, 12, 6, 12, 0, 0);
             Assert.AreEqual(now.AddHours(-24), TimeRange.Day.Cutoff(now));
             Assert.AreEqual(DateTime.MinValue, TimeRange.Everything.Cutoff(now));
-            Assert.AreEqual(1, TimeRange.Day.Days);
-            Assert.AreEqual(180, TimeRange.HalfYear.Days);
-            Assert.AreEqual(365, TimeRange.Year.Days);
-            Assert.IsTrue(TimeRange.Everything.Days >= 36500);
+            Assert.AreEqual(now.AddDays(-180), TimeRange.HalfYear.Cutoff(now));
+            CollectionAssert.AreEqual(new[] { "24h", "7d", "30d", "90d", "180d", "all" }, TimeRange.Presets.Select(p => p.Id).ToArray());
             CollectionAssert.AllItemsAreUnique(TimeRange.Presets.Select(p => p.Id).ToList());
         }
 

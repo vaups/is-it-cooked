@@ -39,14 +39,12 @@
         </StackPanel>
       </Border>
 
-      <TextBlock Text="Crashes &amp; errors" Style="{StaticResource SectionTitle}" />
+      <TextBlock Text="Time range" Style="{StaticResource SectionTitle}" />
       <Border Style="{StaticResource Panel}">
         <StackPanel>
-          <TextBlock Text="Time range to show when the app starts" Style="{StaticResource Body}" FontWeight="SemiBold" />
-          <ComboBox x:Name="RangeBox" Width="220" HorizontalAlignment="Left" Margin="0,8,0,0" DisplayMemberPath="Label"
-                    SelectionChanged="RangeBox_SelectionChanged" AutomationProperties.Name="Time range to show when the app starts" />
-          <TextBlock Style="{StaticResource Muted}" FontSize="13" Margin="0,8,0,0"
-                     Text="You can still pick another range on the Crashes &amp; errors page at any time." />
+          <c:RangePicker x:Name="RangeBar" Caption="" ShowHiddenCount="False" Margin="0,0,0,-8" />
+          <TextBlock Style="{StaticResource Muted}" FontSize="13" Margin="0,8,0,0" TextWrapping="Wrap"
+                     Text="Used by the Overview, Crashes &amp; errors and the saved report. You can change it on any of them; the app remembers your last choice." />
         </StackPanel>
       </Border>
     </StackPanel>

@@ -59,5 +59,17 @@ namespace IsItCooked
             }
             return rows.OrderByDescending(r => r.Time).ToList();
         }
+
+        /// <summary>How many rows the list would have from before <paramref name="cutoff"/>: "12 older events hidden".</summary>
+        public static int CountBefore(IEnumerable<CrashEvent> events, IEnumerable<DumpInfo> dumps, DateTime cutoff, bool includeAppCrashes)
+        {
+            return Build(events, dumps, DateTime.MinValue, includeAppCrashes).Count(r => r.Time < cutoff && CrashTimeline.Counts(r));
+        }
+
+        /// <summary>"12 older events hidden", or "" when there are none.</summary>
+        public static string HiddenNote(int older)
+        {
+            return older <= 0 ? "" : Dates.Count(older, "older event") + " hidden";
+        }
     }
 }

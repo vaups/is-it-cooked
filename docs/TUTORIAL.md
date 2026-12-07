@@ -40,6 +40,12 @@ Each card checks one thing:
 
 Under the cards, **What we found** lists every finding in plain English, worst first.
 
+**Pick a time range.** The app looks at the last 180 days unless you change it. Use **Show** at the top to pick 24 hours, 7, 30 or 90 days, **Everything** Windows still has, or **Since a date...**. When the app can date your GPU driver, BIOS or last Windows upgrade, the list also has choices like **Since NVIDIA driver 581.80 (Nov 20)**. The verdict, cards and findings are worked out again for the range you pick, and a note such as "12 older events hidden" says what's left out. The Crashes & errors page and the saved report use the same range, and the app remembers it.
+
+**The crash timeline** shows crashes and errors per day (per hour for 24 hours, per week or month for long ranges). Red is serious, amber is a warning. Thin blue lines mark GPU driver, BIOS and Windows updates. Point at a bar, or use the arrow keys, to read what happened that day. Click a bar to open its events on the Crashes & errors page.
+
+If crashes stopped after one of those updates, the Overview says so, for example: "No GPU crashes since you installed NVIDIA driver 581.80 on Nov 20 (15 days ago). There were 3 in the 16 days before." Click **Show only events since then** to switch the range. If crashes *started* after an update, it says that too: that update may be the cause.
+
 ### 3. "My PC is cooked." Now what?
 
 Try these in order. Most problems are fixed by the first one or two.
@@ -53,7 +59,7 @@ Try these in order. Most problems are fixed by the first one or two.
 | **Temperatures** | Clean the dust out, check that all fans spin, and improve case airflow. Old thermal paste can be replaced. |
 | **Windows setup** | Update the BIOS from your motherboard maker's site. Keep one monitoring tool and one RGB tool, and uninstall the rest. |
 
-The **Crashes & errors** page shows each event with its date. Click one to see details.
+The **Crashes & errors** page shows each event with its date, for the same time range as the Overview. Click one to see details. Its timeline works like the Overview's: click a bar to jump to that day's events.
 
 ### 4. Run your first test
 
@@ -167,7 +173,7 @@ To uninstall silently: `"%LocalAppData%\Programs\IsItCooked\Uninstall.exe" /unin
 | Reports and sensor recordings | your **Documents** folder |
 | The downloaded sensor-driver installer | `%TEMP%\IsItCooked` |
 | Downloaded updates | `%TEMP%\IsItCooked\update` (cleaned up after updating) |
-| The update-check setting | `HKEY_CURRENT_USER\Software\IsItCooked` |
+| Settings (update check, theme, time range) and the GPU driver and BIOS versions the app has seen, with dates | `HKEY_CURRENT_USER\Software\IsItCooked` (the uninstaller removes it) |
 | Uninstall entry | *Settings > Apps* (per-user, nothing system-wide) |
 
 The app never changes Windows settings, and it has no telemetry. It only goes online to check for updates (you can turn that off under **Settings**) and to download what you click for: an update or the sensor driver.

@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace IsItCooked.Tests
+{
+    [TestClass]
+    public class CrashTimelineTests
+    {
+        static readonly DateTime Now = new DateTime(2026, 12, 6, 12, 0, 0);   // a Sunday
+
+        [TestInitialize]
+        public void Init() { Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture; }
+
+        static CrashEvent Ev(DateTime t, string category = "BSOD", int severity = 2)
+        {
+            return new CrashEvent { Time = t, Category = category, Source = "src", Severity = severity, Summary = category + " " + t.ToString("MM-dd"), Detail = "more" };
+        }
+
+        static CrashEvent Bsod(DateTime t) { return new CrashEvent { Time = t, Category = "BSOD", Source = "Microsoft-Windows-WER-SystemErrorReporting", Id = 1001, Severity = 2, Summary = "0x116" }; }
+
+        static CrashRow Row(DateTime t, string category = "BSOD", int severity = 2) { return new CrashRow(Ev(t, category, severity)); }
+
+        static SystemChange Driver(DateTime t, string name) { return new SystemChange { Time = t, Kind = ChangeKind.GpuDriver, Key = "gpu-10de-2702", Name = name }; }
+
+        [TestMethod]
+        public void TheBarsFitTheRange()
+        {
+            var day = CrashTimeline.Build(null, null, TimeRange.Day.Cutoff(Now), Now);
+            Assert.AreEqual(TimelineUnit.Hour, day.Unit);
+            Assert.AreEqual(25, day.Buckets.Count);
+            Assert.AreEqual(TimelineUnit.Day, CrashTimeline.Build(null, null, TimeRange.Month.Cutoff(Now), Now).Unit);
+            Assert.AreEqual(181, CrashTimeline.Build(null, null, TimeRange.HalfYear.Cutoff(Now), Now).Buckets.Count);
+            Assert.AreEqual(TimelineUnit.Day, CrashTimeline.Build(null, null, DateTime.MinValue, Now).Unit, "nothing on record: the last 30 days");
+            Assert.AreEqual(TimelineUnit.Week, CrashTimeline.Build(new[] { Row(Now.AddDays(-700)) }, null, DateTime.MinValue, Now).Unit);
+            Assert.AreEqual(TimelineUnit.Month, CrashTimeline.Build(new[] { Row(Now.AddYears(-5)) }, null, DateTime.MinValue, Now).Unit);
+            Assert.AreEqual("No events in this range.", day.Summary(Now));
+        }
+
+        [TestMethod]
+        public void BarsCountEventsByKindAndCarryTheChanges()
+        {
+            var rows = new List<CrashRow>
+            {
+                Row(new DateTime(2026, 12, 1, 9, 0, 0)),                    // serious
+                Row(new DateTime(2026, 12, 1, 22, 0, 0), "Disk", 1),        // warning
+                Row(new DateTime(2026, 12, 1, 23, 0, 0), "App crash", 0),   // other
+                Row(new DateTime(2026, 12, 1, 23, 5, 0), "Info", 0),        // a note, not an event
+                Row(new DateTime(2026, 10, 1)),                             // before the range
+            };
+            var changes = new List<SystemChange> { Driver(new DateTime(2026, 11, 20, 18, 4, 0), "NVIDIA driver 581.80"), Driver(new DateTime(2026, 9, 1), "NVIDIA driver 566.03") };
+            var t = CrashTimeline.Build(rows, changes, TimeRange.Month.Cutoff(Now), Now);
+            Assert.AreEqual(TimelineUnit.Day, t.Unit);
+            Assert.AreEqual("day", t.UnitName);
+            Assert.AreEqual(3, t.Total);
+            Assert.AreEqual(3, t.Max);
+
+            var dec1 = t.Buckets.Single(b => b.Start == new DateTime(2026, 12, 1));
+            Assert.AreEqual(1, dec1.Serious);
+            Assert.AreEqual(1, dec1.Warnings);
+            Assert.AreEqual(1, dec1.Other);
+            Assert.AreEqual(new DateTime(2026, 12, 2), dec1.End);
+            Assert.AreEqual("Dec 1: 3 events (1 serious, 1 warning, 1 other).", dec1.Describe(Now));
+
+            Assert.AreEqual(1, t.Changes.Count, "only the changes inside the range");
+            var nov20 = t.Buckets.Single(b => b.Start == new DateTime(2026, 11, 20));
+            Assert.AreEqual("Nov 20: no events. NVIDIA driver 581.80 installed Nov 20, 18:04.", nov20.Describe(Now));
+            Assert.AreEqual("3 events in 1 day. Most recent: Dec 1.", t.Summary(Now));
+        }
+
+        [TestMethod]
+        public void HourAndWeekBarsHaveClearLabels()
+        {
+            var h = CrashTimeline.Build(new[] { Row(new DateTime(2026, 12, 6, 9, 30, 0)) }, null, TimeRange.Day.Cutoff(Now), Now);
+            var nine = h.Buckets.Single(b => b.Total == 1);
+            Assert.AreEqual("Dec 6, 09:00", nine.Label);
+            Assert.AreEqual(new DateTime(2026, 12, 6, 10, 0, 0), nine.End);
+
+            var w = CrashTimeline.Build(new[] { Row(Now.AddDays(-700)), Row(new DateTime(2026, 12, 2)) }, null, DateTime.MinValue, Now);
+            Assert.AreEqual(DayOfWeek.Monday, w.Buckets[0].Start.DayOfWeek);
+            Assert.AreEqual("Week of Nov 30", w.Buckets.Last().Label);
+            Assert.AreEqual(2, w.Total);
+        }
+
+        [TestMethod]
+        public void TheHiddenNoteCountsOnlyOlderEvents()
+        {
+            var events = new List<CrashEvent> { Ev(Now.AddDays(-200)), Ev(Now.AddDays(-190), "App crash"), Ev(Now.AddDays(-185), "Info", 0), Ev(Now.AddDays(-3)) };
+            var dumps = new List<DumpInfo> { new DumpInfo { Path = @"C:\Windows\Minidump\a.dmp", FileTime = Now.AddDays(-250) } };
+            var cutoff = TimeRange.HalfYear.Cutoff(Now);
+            Assert.AreEqual(2, CrashList.CountBefore(events, dumps, cutoff, false));
+            Assert.AreEqual(3, CrashList.CountBefore(events, dumps, cutoff, true));
+            Assert.AreEqual("2 older events hidden", CrashList.HiddenNote(2));
+            Assert.AreEqual("1 older event hidden", CrashList.HiddenNote(1));
+            Assert.AreEqual("", CrashList.HiddenNote(0));
+        }
+
+        [TestMethod]
+        public void FindingsAndCardsFollowTheRange()
+        {
+            var x = new FindingInputs { Now = Now, BiosDate = Now.AddMonths(-2) };
+            x.Events.Add(Bsod(Now.AddDays(-40)));
+            x.Events.Add(Bsod(Now.AddDays(-20)));
+            x.Dumps.Add(new DumpInfo { FileTime = Now.AddDays(-40), FaultModule = "nvlddmkm.sys", FaultLabel = "nvlddmkm.sys+0x1" });
+            Assert.IsTrue(FindingRules.Evaluate(x).Any(f => f.Title == "2 blue screen(s) in the last 180 days"));
+
+            var month = FindingRules.Evaluate(x.WithRange(TimeRange.Month.Cutoff(Now), TimeRange.Month.Phrase(Now)));
+            Assert.IsTrue(month.Any(f => f.Title == "1 blue screen(s) in the last 30 days"));
+            Assert.IsFalse(month.Any(f => f.Detail.Contains("nvlddmkm")), "the dump is older than the range");
+            Assert.AreEqual(2, x.Events.Count, "the scan results are not changed");
+
+            var since = TimeRange.OnDate(Now.AddDays(-10));
+            var quiet = FindingRules.Evaluate(x.WithRange(since.Cutoff(Now), since.Phrase(Now)));
+            Assert.IsTrue(quiet.Any(f => f.Title == "No blue screens since Nov 26"));
+            var cards = HealthSummary.Cards(quiet, since.Phrase(Now));
+            Assert.AreEqual("No blue screens since Nov 26", cards.Single(c => c.Title == HealthSummary.Stability).Detail);
+            Assert.AreEqual("No GPU hangs or driver errors since Nov 26.", cards.Single(c => c.Title == HealthSummary.Graphics).Detail);
+        }
+
+        [TestMethod]
+        public void TheReportUsesTheRangeAndListsTheChanges()
+        {
+            var events = new List<CrashEvent> { Ev(Now.AddDays(-200), "BSOD"), Ev(new DateTime(2026, 12, 1, 9, 0, 0)), Ev(new DateTime(2026, 12, 1, 22, 0, 0), "Disk", 1), Ev(Now.AddDays(-2), "App crash") };
+            var changes = new List<SystemChange>
+            {
+                new SystemChange { Time = new DateTime(2026, 11, 20, 18, 4, 0), Kind = ChangeKind.GpuDriver, Key = "gpu-10de-2702", Name = "NVIDIA driver 581.80", Current = true, Detail = "RTX: driver 32.0.15.8180 (581.80)." },
+                new SystemChange { Time = new DateTime(2026, 11, 2), Kind = ChangeKind.Bios, Key = "bios", Name = "BIOS F13e", Current = true, Approximate = true, Detail = "BIOS version F13e." },
+            };
+            var text = HealthReport.Build(new ReportInput { Created = Now, Range = TimeRange.Month, Events = events, Changes = changes });
+            StringAssert.Contains(text, "Time range: Last 30 days (from 2026-11-06 12:00)");
+            StringAssert.Contains(text, "1 older event left out");
+            StringAssert.Contains(text, "CRASH TIMELINE");
+            StringAssert.Contains(text, "2026-12-01    2  ##   (1 serious, 1 warning)");
+            StringAssert.Contains(text, "DRIVER, BIOS AND WINDOWS CHANGES (newest first)");
+            StringAssert.Contains(text, "2026-11-20 18:04  NVIDIA driver 581.80         [in use now] RTX: driver 32.0.15.8180 (581.80).");
+            StringAssert.Contains(text, "[date = first seen]");
+            Assert.IsTrue(text.IndexOf("NVIDIA driver 581.80", StringComparison.Ordinal) < text.IndexOf("BIOS F13e", StringComparison.Ordinal), "newest first");
+            Assert.IsFalse(text.Contains("BSOD " + Now.AddDays(-200).ToString("MM-dd")), "events before the range stay out");
+            Assert.IsFalse(text.Contains("App crash"), "app crashes stay out");
+
+            var all = HealthReport.Build(new ReportInput { Created = Now, Range = TimeRange.Everything, Events = events });
+            StringAssert.Contains(all, "Time range: Everything" + Environment.NewLine);
+            StringAssert.Contains(all, "None found.");
+            Assert.IsFalse(all.Contains("older event"));
+        }
+    }
+}

@@ -45,6 +45,12 @@ namespace IsItCooked
 
             Nav.SetPageProviderService(pages);
             Nav.Navigated += (s, e) => State.Sensors.Wanted = e.Page is OverviewPage || e.Page is HardwarePage;
+            // A click on the Overview's timeline opens Crashes & errors at that bar's events.
+            State.ShowCrashesRequested += (from, to) =>
+            {
+                Nav.Navigate(typeof(CrashesPage));
+                pages.Get<CrashesPage>().SelectPeriod(from, to);
+            };
             Loaded += OnLoaded;
             Closing += (s, e) => State.Shutdown();
         }

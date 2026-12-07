@@ -18,8 +18,6 @@ namespace IsItCooked.Pages
             ThemeLight.IsChecked = theme == ThemeChoice.Light;
             ThemeDark.IsChecked = theme == ThemeChoice.Dark;
             AutoCheck.IsChecked = AppSettings.CheckForUpdates;
-            RangeBox.ItemsSource = TimeRange.Presets;
-            RangeBox.SelectedItem = AppSettings.DefaultRange;
             ready = true;
         }
 
@@ -34,12 +32,6 @@ namespace IsItCooked.Pages
         void AutoCheck_Changed(object sender, RoutedEventArgs e)
         {
             if (ready) AppSettings.CheckForUpdates = AutoCheck.IsChecked == true;
-        }
-
-        void RangeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            var range = RangeBox.SelectedItem as TimeRange;
-            if (ready && range != null) AppSettings.DefaultRange = range;
         }
     }
 }

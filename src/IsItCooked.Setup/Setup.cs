@@ -29,7 +29,7 @@ namespace IsItCooked.Setup
             get { var v = typeof(Installer).Assembly.GetName().Version; return v.Major + "." + v.Minor + "." + v.Build; }
         }
         public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\IsItCooked";
-        public const string SettingsKey = @"Software\IsItCooked";   // the app's own settings (update checks)
+        public const string SettingsKey = @"Software\IsItCooked";   // the app's own settings and its notes of driver and BIOS versions
 
         public class Options
         {

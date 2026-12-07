@@ -22,6 +22,18 @@ namespace IsItCooked
         public long HiberfilBytes = -1;
         /// <summary>Names of the kernel drivers that are running.</summary>
         public List<string> RunningDrivers = new List<string>();
+        /// <summary>Only events and crash dumps from here on count. Null: the last 180 days.</summary>
+        public DateTime? Since;
+        /// <summary>How titles name the range: "in the last 30 days", "since Nov 20". Null: "in the last 180 days".</summary>
+        public string RangePhrase;
+
+        /// <summary>A copy that looks at another time range (the PC isn't read again).</summary>
+        public FindingInputs WithRange(DateTime since, string phrase)
+        {
+            var copy = (FindingInputs)MemberwiseClone();
+            copy.Since = since; copy.RangePhrase = phrase;
+            return copy;
+        }
     }
 
     /// <summary>The rules behind the Overview cards and "What we found". No I/O here: same inputs, same findings.</summary>
@@ -38,36 +50,38 @@ namespace IsItCooked
         public static List<Finding> Evaluate(FindingInputs x)
         {
             var f = new List<Finding>();
-            var ev = x.Events ?? new List<CrashEvent>();
-            DateTime d180 = x.Now.AddDays(-180);
+            DateTime since = x.Since ?? x.Now.AddDays(-180);
+            string range = string.IsNullOrEmpty(x.RangePhrase) ? "in the last 180 days" : x.RangePhrase;
+            var ev = (x.Events ?? new List<CrashEvent>()).Where(e => e.Time >= since).ToList();
+            var dumps = (x.Dumps ?? new List<DumpInfo>()).Where(d => (d.CrashTime ?? d.FileTime) >= since).ToList();
 
-            var bsods = ev.Where(e => e.Source == "Microsoft-Windows-WER-SystemErrorReporting" && e.Id == 1001 && e.Time > d180).ToList();
-            var gpuDumps = (x.Dumps ?? new List<DumpInfo>()).Where(d => d.FaultModule != null && d.FaultModule.StartsWith("nv", StringComparison.OrdinalIgnoreCase)).ToList();
+            var bsods = ev.Where(e => e.Source == "Microsoft-Windows-WER-SystemErrorReporting" && e.Id == 1001).ToList();
+            var gpuDumps = dumps.Where(d => d.FaultModule != null && d.FaultModule.StartsWith("nv", StringComparison.OrdinalIgnoreCase)).ToList();
             if (bsods.Count > 0)
-                f.Add(new Finding(3, "Crashes", bsods.Count + " blue screen(s) in the last 180 days",
+                f.Add(new Finding(3, "Crashes", bsods.Count + " blue screen(s) " + range,
                     string.Join("; ", bsods.Select(b => b.Time.ToString("yyyy-MM-dd HH:mm") + " " + b.Summary).ToArray()) +
                     (gpuDumps.Count > 0 ? ". Crash dump points at the NVIDIA driver (" + gpuDumps[0].FaultLabel + ")." : "")));
-            else f.Add(new Finding(0, "Crashes", "No blue screens in the last 180 days", ""));
+            else f.Add(new Finding(0, "Crashes", "No blue screens " + range, ""));
 
-            var hard = ev.Where(e => e.Source == "Microsoft-Windows-Kernel-Power" && e.Time > d180 && !(e.Summary ?? "").StartsWith("Rebooted after")).ToList();
+            var hard = ev.Where(e => e.Source == "Microsoft-Windows-Kernel-Power" && !(e.Summary ?? "").StartsWith("Rebooted after")).ToList();
             if (hard.Count > 0)
-                f.Add(new Finding(hard.Count > 1 ? 3 : 2, "Crashes", hard.Count + " hard reset / power-loss event(s) without a crash dump (180 days)",
+                f.Add(new Finding(hard.Count > 1 ? 3 : 2, "Crashes", hard.Count + " hard reset / power-loss event(s) without a crash dump " + range,
                     "Usually a frozen PC that was power-cycled, a power cut, or the PSU tripping. Times: " + string.Join(", ", hard.Select(h => h.Time.ToString("yyyy-MM-dd HH:mm")).ToArray())));
 
-            var gpu = ev.Where(e => e.Time > d180 && (e.Category == "GPU" || (e.Category == "GPU live dump" && e.Severity >= 2))).ToList();
-            var black = ev.Count(e => e.Time > d180 && e.Category == "GPU live dump" && (e.Id == 0x1B8 || e.Id == 0x1A8));
+            var gpu = ev.Where(e => (e.Category == "GPU" || (e.Category == "GPU live dump" && e.Severity >= 2))).ToList();
+            var black = ev.Count(e => e.Category == "GPU live dump" && (e.Id == 0x1B8 || e.Id == 0x1A8));
             if (gpu.Count > 0 || black > 0)
-                f.Add(new Finding(3, "GPU", gpu.Count + " GPU hang/driver error(s) and " + black + " black-screen capture(s) in 180 days",
+                f.Add(new Finding(3, "GPU", gpu.Count + " GPU hang/driver error(s) and " + black + " black-screen capture(s) " + range,
                     "TDRs (0x141), NVIDIA driver errors and black screens point at the GPU path: driver, GPU clocks/undervolt, 12V power cable, or system RAM instability. Last: " +
                     (gpu.Count > 0 ? gpu.Max(e => e.Time).ToString("yyyy-MM-dd") : "-")));
 
             int whea = ev.Count(e => e.Category == "Hardware");
-            f.Add(whea > 0 ? new Finding(3, "Hardware", whea + " WHEA hardware error(s) logged", "CPU/memory-controller/PCIe errors. Check the Crashes tab for details.")
-                           : new Finding(0, "Hardware", "No WHEA hardware errors logged", "No machine-check or PCIe errors were reported by the CPU."));
+            f.Add(whea > 0 ? new Finding(3, "Hardware", whea + " WHEA hardware error(s) " + range, "CPU/memory-controller/PCIe errors. See Crashes & errors for details.")
+                           : new Finding(0, "Hardware", "No WHEA hardware errors " + range, "No machine-check or PCIe errors were reported by the CPU."));
 
-            int disk = ev.Count(e => e.Category == "Disk" && e.Time > d180);
-            f.Add(disk > 0 ? new Finding(2, "Drives", disk + " disk/storage warning(s) in 180 days", "See the Crashes tab (category Disk).")
-                           : new Finding(0, "Drives", "No disk, NTFS or NVMe errors logged", ""));
+            int disk = ev.Count(e => e.Category == "Disk");
+            f.Add(disk > 0 ? new Finding(2, "Drives", disk + " disk/storage warning(s) " + range, "See Crashes & errors (type Disk).")
+                           : new Finding(0, "Drives", "No disk, NTFS or NVMe errors " + range, ""));
 
             foreach (var r in x.Drives ?? new List<DriveRow>())
             {

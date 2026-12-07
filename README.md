@@ -35,6 +35,7 @@ Your PC crashed, froze, stutters or runs hot, and you want to know **why**, in p
 ## What it does
 
 - **Crash detective**: finds blue screens, freezes and GPU driver crashes, and names the driver that crashed. No WinDbg needed.
+- **Time filter and crash timeline**: look at the last 24 hours, 7, 30, 90 or 180 days, everything, or since a date. Or pick "since my GPU driver", BIOS or Windows update, when the app can date them. A chart of crashes per day marks each driver, BIOS and Windows update, so "solid since the driver update" is easy to see. If crashes stopped after one, the app says so.
 - **Live sensors**: per-core CPU temperature, power and clocks; GPU (including hot spot and memory temperature); RAM, drives, voltage rails and fans. Every reading shows current, min and max.
 - **Stability tests**: CPU (all cores, or one core at a time), RAM and drive write tests, each ending in a clear PASS or FAIL.
 - **Drive health**: life left, data written, temperatures, and whether normal apps can actually write to each drive.
@@ -63,7 +64,7 @@ New here? The **[tutorial](docs/TUTORIAL.md)** gets you going in 5 minutes, then
 ## FAQ
 
 **Is it safe?**
-The app reads logs and sensors and never changes Windows settings on its own. It goes online for two things only: when it starts, it asks GitHub whether there's a newer version (you can turn that off), and it downloads what you click for: an update, which must match the SHA-256 checksum GitHub published for it, or the sensor driver, whose digital signature is checked before it runs. Nothing about your PC is sent anywhere. The code is all here to read.
+The app reads logs and sensors and never changes Windows settings on its own. It goes online for two things only: when it starts, it asks GitHub whether there's a newer version (you can turn that off), and it downloads what you click for: an update, which must match the SHA-256 checksum GitHub published for it, or the sensor driver, whose digital signature is checked before it runs. Nothing about your PC is sent anywhere. To date driver and BIOS updates, it keeps a note of each GPU driver and BIOS version it sees, with the date, under `HKEY_CURRENT_USER\Software\IsItCooked\Seen`. That note stays on your PC, and the uninstaller removes it. The code is all here to read.
 
 **How do I update?**
 When a new version is out, a banner on the Overview page says so. Click **Update now**: the app downloads it, checks it and reopens as the new version. This works for the installed app and the portable exe. **Settings** has a **Check for updates** button and lets you turn the automatic check off. (Version 1.0.0 came out before this feature. If that's yours, download the latest release once by hand.)

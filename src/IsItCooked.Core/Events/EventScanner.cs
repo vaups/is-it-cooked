@@ -23,18 +23,20 @@ namespace IsItCooked
 
     public static class EventScanner
     {
+        /// <summary>Crash-related events from the last <paramref name="days"/> days, or from everything Windows still has when it is 0 or less. Newest first.</summary>
         public static List<CrashEvent> Scan(int days)
         {
             var list = new List<CrashEvent>();
-            long ms = (long)days * 24 * 3600 * 1000;
-            string sys = "*[System[TimeCreated[timediff(@SystemTime) <= " + ms + "] and (" +
+            // timediff is in milliseconds; with no limit the condition is left out.
+            string recent = days > 0 ? "TimeCreated[timediff(@SystemTime) <= " + (long)days * 24 * 3600 * 1000 + "] and " : "";
+            string sys = "*[System[" + recent + "(" +
                 "(Provider[@Name='Microsoft-Windows-Kernel-Power'] and EventID=41) or (Provider[@Name='EventLog'] and EventID=6008) or " +
                 "Provider[@Name='Microsoft-Windows-WER-SystemErrorReporting'] or Provider[@Name='Microsoft-Windows-WHEA-Logger'] or " +
                 "Provider[@Name='nvlddmkm'] or (Provider[@Name='Display'] and EventID=4101) or " +
                 "((Provider[@Name='disk'] or Provider[@Name='Microsoft-Windows-Ntfs'] or Provider[@Name='stornvme'] or Provider[@Name='storahci'] or " +
                 "Provider[@Name='Microsoft-Windows-StorPort'] or Provider[@Name='volmgr']) and (Level=1 or Level=2 or Level=3)))]]";
             Query("System", sys, list);
-            string app = "*[System[TimeCreated[timediff(@SystemTime) <= " + ms + "] and Provider[@Name='Application Error'] and EventID=1000]]";
+            string app = "*[System[" + recent + "Provider[@Name='Application Error'] and EventID=1000]]";
             Query("Application", app, list);
             ScanWer(days, list);
             return list.OrderByDescending(e => e.Time).ToList();
@@ -162,7 +164,7 @@ namespace IsItCooked
         static void ScanWer(int days, List<CrashEvent> list)
         {
             var seen = new HashSet<string>();
-            DateTime cutoff = DateTime.Now.AddDays(-days);
+            DateTime cutoff = days > 0 ? DateTime.Now.AddDays(-days) : DateTime.MinValue;
             foreach (var root in new[] { @"C:\ProgramData\Microsoft\Windows\WER\ReportArchive", @"C:\ProgramData\Microsoft\Windows\WER\ReportQueue" })
             {
                 string[] dirs;

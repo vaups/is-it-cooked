@@ -34,12 +34,14 @@ Any editor works. Visual Studio, VS Code with the C# Dev Kit, and Rider can all 
 | `…Core/Findings/` | The rules behind the Overview cards and **What we found** |
 | `…Core/Events/` | Reads Windows event logs and error reports for crashes |
 | `…Core/Crashes/` | Crash dump parser and stop-code explanations |
+| `…Core/Changes/` | Dates GPU driver, BIOS and Windows updates (setup logs, registry, first-seen notes) and spots crashes that stopped or started after one |
+| `…Core/Health/` | The verdict, the cards and `TimeRange`, the time range the Overview, Crashes & errors and the report share |
 | `…Core/Hardware/` | Inventory and sensor readings: LibreHardwareMonitor → HWiNFO → Windows/NVML fallbacks |
 | `…Core/StressTests/` | The CPU, memory and drive tests |
 | `…Core/Drivers/PawnIo.cs` | Downloads and signature-checks the optional sensor driver |
 | `…Core/Updates/Updater.cs` | Update check and checksum-verified download and install |
 | `…Core/CommandLine.cs` | The command-line mode |
-| `src/IsItCooked.App/` | The window (WPF, with the WPF UI library). `Components/` holds the building blocks (cards, tiles, graph, update banner, styles), `Pages/` the pages and tabs built from them, `Services/` what runs in the background (scans, sensors, tests, updates, theme). `Program.cs` starts it and loads the libraries embedded in the exe. |
+| `src/IsItCooked.App/` | The window (WPF, with the WPF UI library). `Components/` holds the building blocks (cards, tiles, graph, crash timeline, range picker, update banner, styles), `Pages/` the pages and tabs built from them, `Services/` what runs in the background (scans, sensors, tests, updates, theme). `Program.cs` starts it and loads the libraries embedded in the exe. |
 | `src/IsItCooked.Cli/` | `IsItCookedCli.exe`, a command-line build for testing |
 | `src/IsItCooked.Setup/` | The installer wizard, and the uninstaller in `Uninstall/` |
 | `tests/IsItCooked.Core.Tests/` | Unit tests (MSTest) |

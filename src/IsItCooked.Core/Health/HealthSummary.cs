@@ -49,18 +49,21 @@ namespace IsItCooked
                 findings.Count(f => f.Level == 3), findings.Count(f => f.Level == 2));
         }
 
-        /// <summary>Every card except Temperatures, which comes from the live sensors (see <see cref="HardwareSnapshot.Temperatures"/>).</summary>
-        public static List<CardState> Cards(IList<Finding> findings)
+        /// <summary>
+        /// Every card except Temperatures, which comes from the live sensors (see <see cref="HardwareSnapshot.Temperatures"/>).
+        /// <paramref name="rangePhrase"/> ("in the last 30 days") ends the "nothing found" lines; null leaves it out.
+        /// </summary>
+        public static List<CardState> Cards(IList<Finding> findings, string rangePhrase = null)
         {
             Func<string[], Finding> worst = areas => findings.Where(f => areas.Contains(f.Area)).OrderByDescending(f => f.Level).FirstOrDefault();
             var cards = new List<CardState>();
 
             var st = worst(new[] { "Crashes" });
-            cards.Add(new CardState(Stability, st == null ? 0 : st.Level, st == null ? "No blue screens or hard resets recorded." : st.Title));
+            cards.Add(new CardState(Stability, st == null ? 0 : st.Level, st == null ? "No blue screens or hard resets" + (rangePhrase == null ? " recorded" : " " + rangePhrase) + "." : st.Title));
 
             // One GPU hiccup is normal; only repeated problems colour the card.
             var gp = worst(new[] { "GPU" });
-            cards.Add(new CardState(Graphics, gp == null || gp.Level < 2 ? 0 : gp.Level, gp == null ? "No GPU hangs or driver errors logged." : gp.Title));
+            cards.Add(new CardState(Graphics, gp == null || gp.Level < 2 ? 0 : gp.Level, gp == null ? "No GPU hangs or driver errors" + (rangePhrase == null ? " logged" : " " + rangePhrase) + "." : gp.Title));
 
             var hw = worst(new[] { "Hardware" });
             cards.Add(new CardState(HardwareErrors, hw == null ? 0 : hw.Level,

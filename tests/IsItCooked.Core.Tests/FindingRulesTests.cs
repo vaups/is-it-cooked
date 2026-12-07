@@ -55,7 +55,7 @@ namespace IsItCooked.Tests
         {
             var x = Healthy();
             x.Events.Add(Bsod(3));
-            x.Dumps.Add(new DumpInfo { FaultModule = "nvlddmkm.sys", FaultLabel = "nvlddmkm.sys+0x26c151" });
+            x.Dumps.Add(new DumpInfo { FileTime = Now.AddDays(-3), FaultModule = "nvlddmkm.sys", FaultLabel = "nvlddmkm.sys+0x26c151" });
             StringAssert.Contains(One(Run(x), "Crashes", "1 blue screen").Detail, "points at the NVIDIA driver (nvlddmkm.sys+0x26c151)");
         }
 

@@ -14,7 +14,7 @@ namespace IsItCooked
         public static DateTime BiosDate = DateTime.MinValue;
         public static bool HasIgpu;
 
-        static IEnumerable<ManagementObject> Wmi(string query, string ns = "root\\cimv2")
+        internal static IEnumerable<ManagementObject> Wmi(string query, string ns = "root\\cimv2")
         {
             var list = new List<ManagementObject>();
             try { using (var s = new ManagementObjectSearcher(ns, query)) foreach (ManagementObject o in s.Get()) list.Add(o); } catch { }
@@ -68,8 +68,14 @@ namespace IsItCooked
             return sb.ToString();
         }
 
-        /// <summary>Gathers what the findings need from this PC (call Inventory first: it reads the BIOS date and iGPU), then applies FindingRules.</summary>
+        /// <summary>Gathers what the findings need from this PC (call Inventory first: it reads the BIOS date and iGPU), then applies FindingRules for the default range.</summary>
         public static List<Finding> Findings(List<CrashEvent> ev, List<DriveRow> drives, List<DumpInfo> dumps)
+        {
+            return FindingRules.Evaluate(Inputs(ev, drives, dumps));
+        }
+
+        /// <summary>Everything FindingRules looks at, read from this PC. The time range is left at the default; set Since to change it.</summary>
+        public static FindingInputs Inputs(List<CrashEvent> ev, List<DriveRow> drives, List<DumpInfo> dumps)
         {
             var x = new FindingInputs
             {
@@ -82,7 +88,7 @@ namespace IsItCooked
             catch { }
             try { var hib = new FileInfo(@"C:\hiberfil.sys"); if (hib.Exists) x.HiberfilBytes = hib.Length; }
             catch { }
-            return FindingRules.Evaluate(x);
+            return x;
         }
     }
 }

@@ -21,11 +21,14 @@ namespace IsItCooked
             set { Write("Theme", value.ToString()); }
         }
 
-        /// <summary>The time range Crashes &amp; errors starts with.</summary>
-        public static TimeRange DefaultRange
+        /// <summary>
+        /// The time range the Overview, Crashes &amp; errors and the report use: the last one picked on any of those pages or
+        /// in Settings. A range that follows a change ("since the GPU driver install") is stored as that, not as a date.
+        /// </summary>
+        public static TimeRange Range
         {
-            get { return TimeRange.Parse(Read("DefaultRange")); }
-            set { Write("DefaultRange", (value ?? TimeRange.Default).Id); }
+            get { return TimeRange.Parse(Read("TimeRange")); }
+            set { Write("TimeRange", (value ?? TimeRange.Default).Id); }
         }
 
         /// <summary>"Check for updates when the app starts". Same value as before 2.0.</summary>

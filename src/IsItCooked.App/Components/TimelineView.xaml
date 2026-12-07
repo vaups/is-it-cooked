@@ -1,0 +1,32 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The crash timeline: events per day (or hour, week, month) for the app's time range, with markers where the GPU
+     driver, BIOS or Windows changed. The line under the bars reads out the column under the mouse or picked with the keys. -->
+<UserControl x:Class="IsItCooked.Components.TimelineView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:IsItCooked.Components"
+             Focusable="False">
+  <Border x:Name="Outline" Style="{StaticResource Panel}" Padding="16,12,16,12">
+    <StackPanel>
+      <DockPanel LastChildFill="True">
+        <TextBlock x:Name="Hint" DockPanel.Dock="Right" Style="{StaticResource Muted}" FontSize="12" VerticalAlignment="Bottom"
+                   Text="Click a bar to see its events" />
+        <TextBlock x:Name="Title" Text="Crashes and errors per day" FontSize="14" FontWeight="SemiBold"
+                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+      </DockPanel>
+      <c:TimelinePlot x:Name="Plot" Height="104" Margin="0,8,0,0" />
+      <TextBlock x:Name="Readout" Margin="0,6,0,0" Style="{StaticResource Muted}" FontSize="13" MinHeight="18" TextWrapping="Wrap"
+                 AutomationProperties.LiveSetting="Polite" />
+      <WrapPanel x:Name="Legend" Margin="0,6,0,0">
+        <Rectangle Width="10" Height="10" RadiusX="2" RadiusY="2" Fill="{x:Static c:Brand.Bad}" Margin="0,0,6,0" VerticalAlignment="Center" />
+        <TextBlock Text="Serious" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,14,0" />
+        <Rectangle Width="10" Height="10" RadiusX="2" RadiusY="2" Fill="{x:Static c:Brand.Warn}" Margin="0,0,6,0" VerticalAlignment="Center" />
+        <TextBlock Text="Warning" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,14,0" />
+        <Rectangle x:Name="OtherSwatch" Width="10" Height="10" RadiusX="2" RadiusY="2" Fill="{x:Static c:Brand.Muted}" Margin="0,0,6,0" VerticalAlignment="Center" />
+        <TextBlock x:Name="OtherText" Text="App crash or note" Style="{StaticResource Muted}" FontSize="12" Margin="0,0,14,0" />
+        <Rectangle Width="2" Height="12" Fill="{x:Static c:Brand.Info}" Margin="0,0,6,0" VerticalAlignment="Center" />
+        <TextBlock Text="Driver, BIOS or Windows update" Style="{StaticResource Muted}" FontSize="12" />
+      </WrapPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

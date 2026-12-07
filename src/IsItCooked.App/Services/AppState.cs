@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Principal;
 using System.Threading;
 using System.Windows;
@@ -10,8 +11,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace IsItCooked.Services
 {
     /// <summary>
-    /// What all the pages share: the last scan, the status line, and the sensor, update and stability-test services.
-    /// Slow work runs on background threads; results are swapped in on the UI thread and announced with events.
+    /// What all the pages share: the last scan, the time range, the status line, and the sensor, update and stability-test
+    /// services. Slow work runs on background threads; results are swapped in on the UI thread and announced with events.
     /// </summary>
     public sealed class AppState : ObservableObject
     {
@@ -30,24 +31,50 @@ namespace IsItCooked.Services
 
         // ---- the last scan: each list is replaced as a whole, on the UI thread ----
         public string Inventory { get; private set; } = "";
+        /// <summary>The findings for the current range.</summary>
         public List<Finding> Findings { get; private set; } = new List<Finding>();
         public List<CrashEvent> Events { get; private set; } = new List<CrashEvent>();
         public List<DumpInfo> Dumps { get; private set; } = new List<DumpInfo>();
         public List<DriveRow> Drives { get; private set; } = new List<DriveRow>();
+        /// <summary>Driver, BIOS and Windows changes, oldest first.</summary>
+        public List<SystemChange> Changes { get; private set; } = new List<SystemChange>();
+        /// <summary>The "since" ranges the range pickers offer (GPU driver, Windows upgrade, BIOS update).</summary>
+        public List<TimeRange> SinceOptions { get; private set; } = new List<TimeRange>();
+        /// <summary>Crashes stopped or started after a change, or null.</summary>
+        public Insight Insight { get; private set; }
+        /// <summary>The oldest log entry the scan read: how far back "everything" goes.</summary>
+        public DateTime OldestData { get; private set; } = DateTime.MaxValue;
         public bool HasScanned { get; private set; }
-        /// <summary>How many days of event logs the last scan read.</summary>
-        public int ScannedDays { get; private set; }
+        FindingInputs inputs;
 
         bool scanning;
         public bool Scanning { get { return scanning; } private set { SetProperty(ref scanning, value); } }
 
-        /// <summary>After each scan, on the UI thread.</summary>
-        public event Action ScanFinished;
+        /// <summary>After each scan and each change of the range, on the UI thread: everything that depends on them should redraw.</summary>
+        public event Action ResultsChanged;
         /// <summary>When the drive list changes (scan or the Drive test's Refresh), on the UI thread.</summary>
         public event Action DrivesChanged;
+        /// <summary>Someone asked to see the Crashes &amp; errors rows between these two times (a click on the Overview's timeline).</summary>
+        public event Action<DateTime, DateTime> ShowCrashesRequested;
 
-        /// <summary>The range Crashes &amp; errors shows. A scan always reads at least a year, so the Overview doesn't depend on it.</summary>
-        public TimeRange CrashRange { get; set; } = AppSettings.DefaultRange;
+        TimeRange range = AppSettings.Range;
+        /// <summary>The range the Overview, Crashes &amp; errors and the report use. Change it with <see cref="SetRange"/>.</summary>
+        public TimeRange Range { get { return range; } }
+
+        public DateTime Cutoff { get { return range.Cutoff(DateTime.Now); } }
+
+        /// <summary>Uses <paramref name="r"/> everywhere and remembers it for next time.</summary>
+        public void SetRange(TimeRange r)
+        {
+            if (r == null) return;
+            range = r.NeedsResolving && HasScanned ? (r.Resolve(Changes, DateTime.Now) ?? TimeRange.Default) : r;
+            AppSettings.Range = r;
+            OnPropertyChanged(nameof(Range));
+            Recompute();
+        }
+
+        /// <summary>Asks the window to open Crashes &amp; errors at these times.</summary>
+        public void ShowCrashes(DateTime from, DateTime to) { ShowCrashesRequested?.Invoke(from, to); }
 
         public SensorService Sensors { get; } = new SensorService();
         public UpdateService Updates { get; } = new UpdateService();
@@ -57,27 +84,52 @@ namespace IsItCooked.Services
         {
             if (Scanning) return;
             Scanning = true;
-            int days = Math.Max(CrashRange.Days, 365);
             string inventory = null;
-            List<CrashEvent> events = null; List<DriveRow> drives = null; List<Finding> findings = null;
+            List<CrashEvent> events = null; List<DriveRow> drives = null; List<SystemChange> changes = null;
+            FindingInputs found = null;
             var dumps = new List<DumpInfo>();
-            Background("Scanning logs, crash dumps and drives", () =>
+            Background("Scanning logs, crash dumps, drives and updates", () =>
             {
                 inventory = SystemInfo.Inventory();
-                events = EventScanner.Scan(days);
+                events = EventScanner.Scan(0);   // everything Windows still has: the range can then change without a new scan
                 try { foreach (var f in Directory.GetFiles(@"C:\Windows\Minidump", "*.dmp")) dumps.Add(DumpAnalyzer.Analyze(f)); }
                 catch { if (!IsAdmin) inventory += "Crash dumps: need administrator mode to read." + Environment.NewLine; }
                 drives = IsItCooked.Drives.List();
-                findings = SystemInfo.Findings(events, drives, dumps);
+                found = SystemInfo.Inputs(events, drives, dumps);
+                try { changes = ChangeScanner.Scan(DateTime.Now); } catch { changes = new List<SystemChange>(); }
             }, ok =>
             {
                 Scanning = false;
                 if (!ok) return;
-                Inventory = inventory; Events = events; Dumps = dumps; Drives = drives; Findings = findings; HasScanned = true; ScannedDays = days;
+                Inventory = inventory; Events = events; Dumps = dumps; Drives = drives; Changes = changes; inputs = found; HasScanned = true;
+                OldestData = events.Where(e => e.Category != "Info").Select(e => e.Time).Concat(dumps.Select(d => d.CrashTime ?? d.FileTime))
+                    .DefaultIfEmpty(DateTime.Now).Min();
+                var now = DateTime.Now;
+                SinceOptions = ChangeHistory.SinceOptions(changes, now);
+                Insight = ChangeInsight.Find(events, dumps, changes, OldestData, now);
+                // A saved "since the GPU driver" range is dated now; if that change is gone, fall back to the default.
+                if (range.ChangeKey != null)
+                {
+                    range = TimeRange.Parse(range.Id).Resolve(changes, now) ?? TimeRange.Default;
+                    OnPropertyChanged(nameof(Range));
+                }
                 DrivesChanged?.Invoke();
-                ScanFinished?.Invoke();
-                Status = HealthSummary.StatusLine(findings, DateTime.Now);
+                Recompute();
+                Status = HealthSummary.StatusLine(Findings, DateTime.Now);
             });
+        }
+
+        /// <summary>Findings for the current range, from the last scan (nothing is read again).</summary>
+        void Recompute()
+        {
+            if (inputs != null)
+            {
+                var now = DateTime.Now;
+                var x = inputs.WithRange(range.Cutoff(now), range.Phrase(now));
+                x.Now = now;
+                Findings = FindingRules.Evaluate(x);
+            }
+            ResultsChanged?.Invoke();
         }
 
         public void RefreshDrives()
