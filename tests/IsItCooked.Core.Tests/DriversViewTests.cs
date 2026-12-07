@@ -27,7 +27,7 @@ namespace IsItCooked.Tests
                 BoardMaker = maker, BoardProduct = board, SystemMaker = maker, ChassisTypes = new[] { 3 }, PcSystemType = 1,
                 CpuMaker = "AuthenticAMD", BiosVersion = "F13e", BiosDate = new DateTime(2026, 10, 19),
                 Gpus = new List<DriverInfo> { new DriverInfo { Device = "NVIDIA GeForce RTX 4080 SUPER", Vendor = "NVIDIA", Version = "32.0.15.6614", Date = new DateTime(2026, 11, 20) } },
-                Chipset = new DriverInfo { Device = "AMD SMBus", Vendor = "AMD", Version = "5.12.0.44", Date = new DateTime(2025, 3, 10) },
+                Chipset = new DriverInfo { Device = "AMD Chipset Software", Vendor = "AMD", Version = "7.12.04.858", Date = new DateTime(2025, 3, 10) },
             };
         }
 
@@ -121,8 +121,8 @@ namespace IsItCooked.Tests
             Assert.AreEqual("F13e · Oct 19 · 48 days old", rows[1].Value);
             Assert.AreEqual("566.14 · Nov 20 · 16 days old", rows[2].Value);
             Assert.AreEqual("NVIDIA GeForce RTX 4080 SUPER", rows[2].Detail);
-            Assert.AreEqual("5.12.0.44 · Mar 10, 2025 · 20 months old", rows[3].Value);
-            Assert.AreEqual("AMD SMBus", rows[3].Detail);
+            Assert.AreEqual("7.12.04.858 · Mar 10, 2025 · 20 months old", rows[3].Value);
+            Assert.AreEqual("AMD Chipset Software", rows[3].Detail);
         }
 
         [TestMethod]

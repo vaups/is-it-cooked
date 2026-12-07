@@ -183,6 +183,42 @@ namespace IsItCooked.Tests
         }
 
         [TestMethod]
+        public void TheChipsetVersionIsThePackages()
+        {
+            var smbus = new DriverInfo { Device = "AMD SMBUS", Vendor = "AMD", Version = "2.0.0.25", Date = new DateTime(2025, 11, 20) };
+            var apps = new List<InstalledApp>
+            {
+                new InstalledApp { Name = "AMD Ryzen Master", Version = "3.0.2.5029" },
+                new InstalledApp { Name = "AMD Interface Driver", Version = "2.0.0.25" },
+                new InstalledApp { Name = "AMD_Chipset_Drivers", Version = "7.12.04.858" },
+                new InstalledApp { Name = "AMD Chipset Software", Version = " 7.12.04.858 " },
+                new InstalledApp { Name = "Intel(R) Chipset Device Software", Version = "10.1.19444.8378" },
+                null,
+            };
+            var amd = PcIdentity.WithPackage(smbus, apps);
+            Assert.AreEqual("7.12.04.858", amd.Version);
+            Assert.AreEqual("AMD Chipset Software", amd.Device);
+            Assert.AreEqual("AMD", amd.Vendor);
+            Assert.AreEqual(new DateTime(2025, 11, 20), amd.Date);
+
+            // The newest, when an older one was left behind.
+            apps.Add(new InstalledApp { Name = "AMD Chipset Software", Version = "8.09.10.2141" });
+            Assert.AreEqual("8.09.10.2141", PcIdentity.WithPackage(smbus, apps).Version);
+
+            var intelSmbus = new DriverInfo { Device = "Intel(R) SMBus - 7A23", Vendor = "Intel", Version = "10.1.47.7" };
+            var intel = PcIdentity.WithPackage(intelSmbus, apps);
+            Assert.AreEqual("10.1.19444.8378", intel.Version);
+            Assert.AreEqual("Intel Chipset Device Software", intel.Device);
+            Assert.AreEqual("10.0.27.1", PcIdentity.WithPackage(intelSmbus, new[] { new InstalledApp { Name = "Intel® Chipset Device Software", Version = "10.0.27.1" } }).Version);
+
+            // Only the chipset maker's own package; without one, the driver as it is.
+            Assert.AreSame(smbus, PcIdentity.WithPackage(smbus, new[] { apps[0], apps[1], apps[4] }));
+            Assert.AreSame(smbus, PcIdentity.WithPackage(smbus, new[] { new InstalledApp { Name = "AMD Chipset Software", Version = " " } }));
+            Assert.AreSame(smbus, PcIdentity.WithPackage(smbus, null));
+            Assert.IsNull(PcIdentity.WithPackage(null, apps));
+        }
+
+        [TestMethod]
         public void GraphicsCardsComeFromThePciBus()
         {
             var nvidia = PcIdentity.GpuFrom("NVIDIA GeForce RTX 4080 SUPER", "32.0.15.6614", "20241025000000.000000-000", @"PCI\VEN_10DE&DEV_2702&SUBSYS_51B21458&REV_A1\4&1234");

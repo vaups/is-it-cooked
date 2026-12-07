@@ -5,13 +5,14 @@ using System.Globalization;
 using System.Linq;
 using System.Management;
 using System.Text.RegularExpressions;
+using Microsoft.Win32;
 
 namespace IsItCooked
 {
     /// <summary>A driver as Windows has it: the device, its maker, the version and the driver's own date.</summary>
     public sealed class DriverInfo
     {
-        /// <summary>"NVIDIA GeForce RTX 4080 SUPER", "AMD SMBUS".</summary>
+        /// <summary>"NVIDIA GeForce RTX 4080 SUPER", "AMD SMBUS", "AMD Chipset Software".</summary>
         public string Device = "";
         /// <summary>"NVIDIA", "AMD", "Intel", or "" when unknown.</summary>
         public string Vendor = "";
@@ -31,6 +32,13 @@ namespace IsItCooked
         public DateTime? Date;
         public string Provider = "";
         public string HardwareId = "";
+    }
+
+    /// <summary>One program in Windows' installed apps list (the Uninstall registry keys).</summary>
+    public sealed class InstalledApp
+    {
+        public string Name = "";
+        public string Version = "";
     }
 
     /// <summary>
@@ -55,7 +63,7 @@ namespace IsItCooked
         public DateTime? BiosDate;
         /// <summary>Graphics cards on the PCI bus, discrete first.</summary>
         public List<DriverInfo> Gpus = new List<DriverInfo>();
-        /// <summary>The AMD or Intel chipset driver, or null when none was found.</summary>
+        /// <summary>The AMD or Intel chipset driver, numbered as its package when that is installed, or null when none was found.</summary>
         public DriverInfo Chipset;
 
         // ---- worked out ----
@@ -201,7 +209,8 @@ namespace IsItCooked
         /// <summary>
         /// The chipset driver from the system devices' drivers: AMD's or Intel's own driver for a chipset device on the PCI
         /// bus (Windows' built-in drivers don't count). The SMBus driver comes with every chipset package, so it is the
-        /// one to show; then the PCI bridges, then the newest. Null when the chipset runs on Windows' own drivers.
+        /// one to pick; then the PCI bridges, then the newest. Null when the chipset runs on Windows' own drivers.
+        /// Its version is that one driver's: <see cref="WithPackage"/> puts the package's in its place.
         /// </summary>
         public static DriverInfo PickChipset(IEnumerable<SignedDriver> drivers)
         {
@@ -215,6 +224,40 @@ namespace IsItCooked
                           .FirstOrDefault();
             if (best == null) return null;
             return new DriverInfo { Device = Clean(best.Device), Vendor = PciVendor(best.HardwareId), Version = best.Version.Trim(), Date = best.Date };
+        }
+
+        /// <summary>The chipset packages' names in the installed apps list ("AMD_Chipset_Drivers" is AMD's too).</summary>
+        static readonly Regex AmdPackage = new Regex(@"^AMD[ _]Chipset[ _](Software|Drivers)$", RegexOptions.IgnoreCase),
+                              IntelPackage = new Regex(@"^Intel\b.*\bChipset Device Software$", RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// The chipset driver numbered as AMD's, Intel's and the board makers' download pages number it: the version of
+        /// the AMD Chipset Software or Intel Chipset Device Software package, not of the one driver
+        /// <see cref="PickChipset"/> found in it (package 7.12.04.858 brings AMD's SMBus driver 2.0.0.25). The date
+        /// stays the driver's: the installed apps list has none. Without the chipset maker's own package (Windows Update
+        /// installed the drivers, or it's a leftover from another CPU maker's chipset) the driver stays as it is.
+        /// </summary>
+        public static DriverInfo WithPackage(DriverInfo chipset, IEnumerable<InstalledApp> apps)
+        {
+            if (chipset == null) return null;
+            var name = chipset.Vendor == "AMD" ? AmdPackage : chipset.Vendor == "Intel" ? IntelPackage : null;
+            if (name == null) return chipset;
+            var package = (apps ?? Enumerable.Empty<InstalledApp>())
+                .Where(a => a != null && !string.IsNullOrWhiteSpace(a.Version) && name.IsMatch(Clean(a.Name)))
+                .OrderByDescending(a => VersionOf(a.Version))
+                .FirstOrDefault();
+            if (package == null) return chipset;
+            return new DriverInfo
+            {
+                Device = chipset.Vendor == "AMD" ? "AMD Chipset Software" : "Intel Chipset Device Software",
+                Vendor = chipset.Vendor, Version = package.Version.Trim(), Date = chipset.Date,
+            };
+        }
+
+        static Version VersionOf(string s)
+        {
+            Version v;
+            return Version.TryParse((s ?? "").Trim(), out v) ? v : new Version(0, 0);
         }
 
         /// <summary>A graphics card from Win32_VideoController, or null for remote-desktop and other non-PCI adapters.</summary>
@@ -274,13 +317,42 @@ namespace IsItCooked
             }
             // NVIDIA and AMD cards before Intel graphics, which is usually the built-in one.
             pc.Gpus = pc.Gpus.OrderBy(g => g.Vendor == "Intel" ? 1 : 0).ToList();
-            pc.Chipset = PickChipset(SystemInfo.Wmi("SELECT DeviceName, DriverVersion, DriverDate, DriverProviderName, HardWareID FROM Win32_PnPSignedDriver WHERE DeviceClass='SYSTEM'")
+            pc.Chipset = WithPackage(PickChipset(SystemInfo.Wmi("SELECT DeviceName, DriverVersion, DriverDate, DriverProviderName, HardWareID FROM Win32_PnPSignedDriver WHERE DeviceClass='SYSTEM'")
                 .Select(o => new SignedDriver
                 {
                     Device = Str(o, "DeviceName"), Version = Str(o, "DriverVersion"), Date = ParseWmiDate(Str(o, "DriverDate")),
                     Provider = Str(o, "DriverProviderName"), HardwareId = Str(o, "HardWareID"),
-                }));
+                })), InstalledApps());
             return pc;
+        }
+
+        /// <summary>Windows' installed apps list, 64-bit and 32-bit programs both. What can't be read is left out.</summary>
+        static List<InstalledApp> InstalledApps()
+        {
+            var apps = new List<InstalledApp>();
+            foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+            {
+                try
+                {
+                    using (var hive = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view))
+                    using (var list = hive.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"))
+                    {
+                        if (list == null) continue;
+                        foreach (string id in list.GetSubKeyNames())
+                        {
+                            try
+                            {
+                                using (var k = list.OpenSubKey(id))
+                                    if (k != null) apps.Add(new InstalledApp { Name = Convert.ToString(k.GetValue("DisplayName"), CultureInfo.InvariantCulture) ?? "",
+                                                                               Version = Convert.ToString(k.GetValue("DisplayVersion"), CultureInfo.InvariantCulture) ?? "" });
+                            }
+                            catch { }
+                        }
+                    }
+                }
+                catch { }
+            }
+            return apps;
         }
 
         static string Str(ManagementBaseObject o, string property)

@@ -50,7 +50,7 @@ The uninstaller removes the app, its shortcuts, the *Settings > Apps* entry, `HK
 
 GPU checks are never sent anywhere. **Open file...** shows someone else's check and only reads it: the file is never changed, run or added to your list, and its note is shown as plain text. While it records, a check reads Windows' GPU usage counters and the process list every 5 seconds to find the game, and which program's window is in front every second; it never opens the game's process. PawnIO stays installed: remove it in *Settings > Apps*.
 
-To date driver and Windows updates the app also reads Windows' own records (event logs, `C:\Windows\INF\setupapi.dev*.log`, the installed-updates list and the registry). It only reads them.
+To date driver and Windows updates the app also reads Windows' own records (event logs, `C:\Windows\INF\setupapi.dev*.log`, the installed-updates list and the registry). It only reads them. For the chipset driver's version it reads the installed apps list.
 
 ### What it opens
 
