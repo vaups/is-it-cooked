@@ -34,6 +34,9 @@ namespace IsItCooked.Tests
             Assert.AreEqual("Getting toasty", HealthSummary.Verdict(new[] { F(2, "Drives"), F(3, "Windows") }));
             Assert.AreEqual("Cooked", HealthSummary.Verdict(new[] { F(0, "Crashes"), F(3, "Hardware") }));
             Assert.AreEqual("Not cooked", HealthSummary.Verdict(new Finding[0]));
+            // A game's crashes are listed to fix, but the verdict is about the PC.
+            Assert.AreEqual("Not cooked", HealthSummary.Verdict(new[] { F(2, "Games"), F(0, "GPU") }));
+            Assert.AreEqual(1, HealthSummary.ToFix(new[] { F(2, "Games") }).Count);
         }
 
         [TestMethod]

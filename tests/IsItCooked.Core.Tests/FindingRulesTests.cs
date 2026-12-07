@@ -166,6 +166,7 @@ namespace IsItCooked.Tests
             x.GpuVendor = "NVIDIA"; x.CpuVendor = "AMD";
             x.Events.Add(Bsod(1)); x.Events.Add(HardReset(2)); x.Events.Add(Ev("GPU", 3)); x.Events.Add(Ev("GPU live dump", 3, 0x1B8, 1));
             x.Events.Add(Ev("Hardware", 4)); x.Events.Add(Ev("Disk", 5));
+            x.Events.Add(new CrashEvent { Time = Now.AddDays(-3), Category = "App crash", Source = "Application Error", Id = 1000, Summary = "cs2.exe crashed in nvwgf2umx.dll (0xc0000005)" });
             x.Drives.Add(Drive("C:", 1000, 50));
             var d = Drive("D:", 2000, 1500, health: "Warning", temp: "70 °C"); d.Disk = "Disk 1: Samsung SSD 990 PRO 2TB (fw 4B2QJXD7)"; d.Kind = "NVMe SSD"; x.Drives.Add(d);
             var w = Drive("G:"); w.WriteProblem = true; w.UserWrite = "NO (only admins can write here)"; x.Drives.Add(w);
@@ -181,7 +182,7 @@ namespace IsItCooked.Tests
         public void EveryProblemHasStepsAndButtons()
         {
             var f = Run(EverythingWrong());
-            Assert.AreEqual(15, f.Count, string.Join(" | ", f.Select(r => r.Title)));
+            Assert.AreEqual(16, f.Count, string.Join(" | ", f.Select(r => r.Title)));
             foreach (var r in f.Where(r => r.Level > 0))
             {
                 Assert.IsTrue(r.Steps.Count >= 2, r.Title + ": " + r.Steps.Count + " steps");
@@ -224,7 +225,8 @@ namespace IsItCooked.Tests
         [TestMethod]
         public void ButtonsGoOnlyToTheLinkTableOrToPagesOfTheApp()
         {
-            var urls = LinkTable.All.Select(l => l.Url).ToList();
+            // The web links, and Steam's "Verify game files" for the games the app knows.
+            var urls = LinkTable.All.Select(l => l.Url).Concat(Games.All.Select(g => LinkTable.SteamValidate(g.SteamAppId))).ToList();
             foreach (var r in Run(EverythingWrong()))
                 foreach (var a in r.Actions)
                 {

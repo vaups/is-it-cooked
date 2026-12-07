@@ -157,5 +157,36 @@ namespace IsItCooked
             return With(f, new[] { "Keep one monitoring tool and one RGB tool.", "Uninstall the others, then restart." },
                 Link(LinkTable.UninstallApps));
         }
+
+        /// <summary>Steam checks the game's files and replaces broken ones. Opens Steam, only on a click.</summary>
+        public static FindingAction VerifyGameFiles(int steamAppId) { return new FindingAction("Verify game files", ActionKind.OpenUrl, LinkTable.SteamValidate(steamAppId)); }
+
+        /// <summary>
+        /// A game's crashes with one likely cause (see <see cref="GameCrashes.Diagnose"/>). The GPU driver link is for the
+        /// maker whose driver it crashed in, otherwise the PC's GPU.
+        /// </summary>
+        public static Finding GameCrash(Finding f, CrashDiagnosis d, int steamAppId, string gpuVendor)
+        {
+            var gpuDriver = Link(LinkTable.GpuDriver(d.GpuMaker ?? gpuVendor));
+            switch (d.Cause)
+            {
+                case GameCrashCause.GpuDriver:
+                    return With(f, new[] { "Update the GPU driver.", "If it keeps crashing, remove it with DDU, then install it again.",
+                                           "Undo any GPU overclock or undervolt.", "Run the memory test." },
+                        gpuDriver, Link(LinkTable.Ddu), MemoryTest());
+                case GameCrashCause.UnstableRam:
+                    return With(f, new[] { "Turn off EXPO/XMP and any overclock or undervolt.", "Run the memory test.", "Test overnight with MemTest86+." },
+                        MemoryTest(), Link(LinkTable.MemTest86Plus));
+                case GameCrashCause.OutOfMemory:
+                    return With(f, new[] { "Close other apps while you play.", "Set the page file to System managed.", "Run the memory test." },
+                        MemoryTest());
+                case GameCrashCause.Overlay:
+                    var o = d.Overlay;
+                    return With(f, new[] { "Turn off the " + (o != null ? o.Name : "overlay") + ".", "Update " + (o != null ? o.App : "its app") + " if you want to keep it." });
+                default:
+                    return With(f, new[] { "Verify the game files in Steam.", "Update the GPU driver.", "Turn off overlays: Steam, Discord, RivaTuner." },
+                        VerifyGameFiles(steamAppId), gpuDriver);
+            }
+        }
     }
 }

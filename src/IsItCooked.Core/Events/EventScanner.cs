@@ -19,6 +19,10 @@ namespace IsItCooked
         public int Severity;      // 2 = critical, 1 = warning, 0 = info
         public string Summary;
         public string Detail;
+        /// <summary>App crashes: Windows Error Reporting's id, shared by the event and the report of one crash. Otherwise null.</summary>
+        public string ReportId;
+        /// <summary>App crashes of the games the app knows: the error reports and crash dumps it is in. Otherwise null.</summary>
+        public List<string> Files;
     }
 
     public static class EventScanner
@@ -36,9 +40,12 @@ namespace IsItCooked
                 "((Provider[@Name='disk'] or Provider[@Name='Microsoft-Windows-Ntfs'] or Provider[@Name='stornvme'] or Provider[@Name='storahci'] or " +
                 "Provider[@Name='Microsoft-Windows-StorPort'] or Provider[@Name='volmgr']) and (Level=1 or Level=2 or Level=3)))]]";
             Query("System", sys, list);
-            string app = "*[System[" + recent + "Provider[@Name='Application Error'] and EventID=1000]]";
+            // Program crashes, and freezes Windows ended (only the games' are kept: see Classify).
+            string app = "*[System[" + recent + "((Provider[@Name='Application Error'] and EventID=1000) or (Provider[@Name='Application Hang'] and EventID=1002))]]";
             Query("Application", app, list);
             ScanWer(days, list);
+            // The games' crashes that only an error report or a crash dump has.
+            GameCrashFiles.AddTo(list, days > 0 ? DateTime.Now.AddDays(-days) : DateTime.MinValue);
             return list.OrderByDescending(e => e.Time).ToList();
         }
 
@@ -155,6 +162,21 @@ namespace IsItCooked
                 string code = raw.Count > 6 ? raw[6] : (d.ContainsKey("ExceptionCode") ? d["ExceptionCode"] : "?");
                 if (raw.Count == 0 && d.Count > 0) { d.TryGetValue("AppName", out app); d.TryGetValue("ModuleName", out mod); d.TryGetValue("ExceptionCode", out code); }
                 e.Summary = app + " crashed in " + mod + " (0x" + (code ?? "").Replace("0x", "") + ")";
+                // The same id as the crash's error report (Report.wer), so the two count once. Older Windows: the 13th value.
+                string id;
+                if (!d.TryGetValue("IntegratorReportId", out id) && raw.Count > 12) id = raw[12];
+                e.ReportId = id;
+            }
+            else if (p == "Application Hang")
+            {
+                string app = d.ContainsKey("AppName") ? d["AppName"] : raw.Count > 0 ? raw[0] : null;
+                // Every program's freezes would bury the crashes on the Crashes page; only the games' are useful.
+                if (!Games.All.Any(g => string.Equals(g.ExeName, app, StringComparison.OrdinalIgnoreCase))) return null;
+                e.Category = "App crash"; e.Severity = 0;
+                e.Summary = GameCrashes.HangSummary(app);
+                string id;
+                if (!d.TryGetValue("ReportId", out id) && raw.Count > 6) id = raw[6];
+                e.ReportId = id;
             }
             else { e.Category = "Disk"; e.Severity = r.Level <= 2 ? 2 : 1; e.Summary = FirstLine(msg); }
             return e;

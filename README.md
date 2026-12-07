@@ -42,6 +42,7 @@ Your PC crashed, froze, stutters or runs hot, and you want to know **why**, in p
 - **Plain-English findings**: what's wrong, why it matters, and numbered steps to fix it, with buttons that open the official driver or support page, copy a command, or open the right page of the app.
 - **BIOS & drivers**: your board or PC model, BIOS version and date, GPU and chipset driver versions, whether a BIOS update is worth it, and a button that opens your maker's BIOS download page.
 - **GPU quick checks**: a screen plugged into the motherboard instead of the graphics card, a card in a slow PCIe slot, a laptop on battery, or an NVIDIA power limit turned down. The GPU tab shows the PCIe link and what's holding the card back.
+- **Counter-Strike 2**: the **Games** page lists CS2's crashes with their likely cause (GPU driver, unstable RAM, out of memory or an overlay) and the fix, and has a **Verify game files** button. A read-only checklist covers Game Mode, GPU scheduling, power plan, overlays and RGB tools running, temperatures while you play and the memory test. An autoexec builder previews `autoexec.cfg`, backs up the old one and can restore it.
 - **Stays up to date**: tells you when a new version is out and installs it in one click, after checking the download against the checksum GitHub publishes.
 - **No telemetry, no account, no ads.** Free.
 
@@ -73,6 +74,9 @@ When a new version is out, a banner on the Overview page says so. Click **Update
 
 **Why does Windows or my antivirus warn about it?**
 New programs that aren't code-signed (signing certificates cost money every year) get the SmartScreen warning. Some antivirus tools also flag unknown installers by mistake. If that happens, please [open an issue](../../issues).
+
+**What does it do to Counter-Strike 2?**
+It never opens the game's process or its memory, injects nothing and draws no overlay. It reads Windows' logs, CS2's crash dumps and its config folder. The only game file it writes is `autoexec.cfg`, and only when you click **Save** or **Restore**, after copying the old one to a backup next to it. It never edits Steam's files.
 
 **Why does it ask for administrator rights?**
 Crash dumps, drive health and CPU sensors need them. Without admin rights it still runs in *Limited mode* and shows what it can.

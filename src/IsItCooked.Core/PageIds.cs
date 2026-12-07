@@ -11,7 +11,7 @@ namespace IsItCooked
     public static class PageIds
     {
         public const string Overview = "overview", Crashes = "crashes", Hardware = "hardware", Tests = "tests", Settings = "settings", About = "about",
-            Drivers = "drivers";
+            Drivers = "drivers", Games = "games";
 
         static readonly string[] Numbered =
         {
@@ -19,8 +19,11 @@ namespace IsItCooked
             "tests/cpu", "tests/memory", "tests/drive", "about"
         };
 
+        /// <summary>The Games page's tabs, for the game it shows (Counter-Strike 2).</summary>
+        public static readonly string[] GameTabs = { "crashes", "checklist", "autoexec" };
+
         /// <summary>Every id. Pages added after 1.x go at the end: the numbers above never change.</summary>
-        public static readonly string[] All = Numbered.Concat(new[] { Settings, Drivers }).ToArray();
+        public static readonly string[] All = Numbered.Concat(new[] { Settings, Drivers }).Concat(GameTabs.Select(t => Games + "/" + t)).ToArray();
 
         /// <summary>A page id from a number or a name such as "hardware/gpu". Unknown or empty opens the Overview.</summary>
         public static string Parse(string value)
@@ -31,6 +34,7 @@ namespace IsItCooked
             if (All.Contains(v)) return v;
             if (v == Hardware) return "hardware/cpu";
             if (v == Tests) return "tests/cpu";
+            if (v == Games) return Games + "/" + GameTabs[0];
             return Overview;
         }
 

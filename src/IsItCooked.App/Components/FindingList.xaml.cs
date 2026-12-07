@@ -45,8 +45,8 @@ namespace IsItCooked.Components
             switch (action.Kind)
             {
                 case ActionKind.OpenUrl:
-                    // Only official https pages come from the link table; anything else is a bug, not something to open.
-                    if (action.Target.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) Links.Open(action.Target);
+                    // Only official https pages, Steam's file check and Windows Settings pages; anything else is a bug.
+                    if (LinkTable.CanOpen(action.Target)) Links.Open(action.Target);
                     break;
                 case ActionKind.CopyText:
                     button.MinWidth = button.ActualWidth;   // "Copied" is shorter: keep the buttons after it where they are
@@ -107,7 +107,7 @@ namespace IsItCooked.Components
                 symbol = currentSymbol = a.Kind == ActionKind.OpenUrl ? SymbolRegular.Open24 : a.Kind == ActionKind.CopyText ? SymbolRegular.Copy24 : SymbolRegular.ArrowRight24;
                 // The address or command, so people can see what a click does before they click.
                 ToolTip = a.Kind == ActionKind.OpenPage ? null : a.Target;
-                HelpText = a.Kind == ActionKind.OpenUrl ? "Opens " + a.Target + " in the browser"
+                HelpText = a.Kind == ActionKind.OpenUrl ? "Opens " + a.Target + (a.Target.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? " in the browser" : "")
                          : a.Kind == ActionKind.CopyText ? "Copies " + a.Target : "Opens this page of the app";
             }
 

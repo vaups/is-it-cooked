@@ -44,7 +44,8 @@ namespace IsItCooked
             };
 
             Nav.SetPageProviderService(pages);
-            Nav.Navigated += (s, e) => State.Sensors.Wanted = e.Page is OverviewPage || e.Page is HardwarePage;
+            // The Games page too: its checklist notes temperatures while the game runs.
+            Nav.Navigated += (s, e) => State.Sensors.Wanted = e.Page is OverviewPage || e.Page is HardwarePage || e.Page is GamesPage;
             // A click on the Overview's timeline opens Crashes & errors at that bar's events.
             State.ShowCrashesRequested += (from, to) =>
             {
@@ -80,6 +81,7 @@ namespace IsItCooked
                 case PageIds.Hardware: Nav.Navigate(typeof(HardwarePage)); pages.Get<HardwarePage>().SelectTab(PageIds.Tab(id)); break;
                 case PageIds.Drivers: Nav.Navigate(typeof(DriversPage)); break;
                 case PageIds.Tests: Nav.Navigate(typeof(TestsPage)); pages.Get<TestsPage>().SelectTab(PageIds.Tab(id)); break;
+                case PageIds.Games: Nav.Navigate(typeof(GamesPage)); pages.Get<GamesPage>().SelectTab(PageIds.Tab(id)); break;
                 case PageIds.Settings: Nav.Navigate(typeof(SettingsPage)); break;
                 case PageIds.About: Nav.Navigate(typeof(AboutPage)); break;
                 default: Nav.Navigate(typeof(OverviewPage)); break;

@@ -35,6 +35,7 @@ Any editor works. Visual Studio, VS Code with the C# Dev Kit, and Rider can all 
 | `…Core/Recommendations/` | The steps and buttons for each finding (`Advice.cs`), and `LinkTable.cs`, the one reviewed list of every web page the app can open |
 | `…Core/Bios/` | The BIOS & drivers page: what the PC is, whether a BIOS update is worth it, and how to find the maker's BIOS page |
 | `…Core/Performance/` | The GPU quick checks: screens on the motherboard, PCIe slot width, battery and power limit |
+| `…Core/Games/` | The Games page, one profile per game (CS2 for now): finds it through Steam, its crashes and their likely cause, the checklist, and the autoexec builder with its list of checked commands |
 | `…Core/Events/` | Reads Windows event logs and error reports for crashes |
 | `…Core/Crashes/` | Crash dump parser and stop-code explanations |
 | `…Core/Changes/` | Dates GPU driver, BIOS and Windows updates (setup logs, registry, first-seen notes) and spots crashes that stopped or started after one |
@@ -82,7 +83,8 @@ Any editor works. Visual Studio, VS Code with the C# Dev Kit, and Rider can all 
 
 Then open the pages you changed. Some handy test switches:
 
-- `ISITCOOKED_PAGE=<page>` (environment variable) opens a page directly: `overview`, `crashes`, `hardware/cpu`, `hardware/gpu`, `hardware/memory`, `hardware/storage`, `hardware/power`, `hardware/fans`, `tests/cpu`, `tests/memory`, `tests/drive`, `settings`, `about` or `drivers`. The numbers from 1.x still work (0 Overview, 1 Crashes, 2-7 the hardware tabs, 8-10 the tests, 11 About).
+- `ISITCOOKED_PAGE=<page>` (environment variable) opens a page directly: `overview`, `crashes`, `hardware/cpu`, `hardware/gpu`, `hardware/memory`, `hardware/storage`, `hardware/power`, `hardware/fans`, `tests/cpu`, `tests/memory`, `tests/drive`, `settings`, `about`, `drivers`, `games/crashes`, `games/checklist` or `games/autoexec`. The numbers from 1.x still work (0 Overview, 1 Crashes, 2-7 the hardware tabs, 8-10 the tests, 11 About).
+- `ISITCOOKED_STEAM_ROOT=<folder>` makes the Games page use that folder as Steam instead of the real one. Put `steamapps\libraryfolders.vdf` and `steamapps\appmanifest_730.acf` in it (see `FakeSteam` in `GamesTests.cs`) to try the autoexec builder **without touching your real CS2 files**. Always use it when testing Save or Restore.
 - `IsItCooked-Setup.exe /test:<folder> /dir:<folder>\inst` runs the real installer but puts shortcuts in `<folder>`, skips the *Settings > Apps* entry and the driver. Remove it again with `Uninstall.exe /uninstall /silent /test:<folder>`.
 - To try Limited mode on an admin account: `$env:__COMPAT_LAYER='RunAsInvoker'; .\dist\IsItCooked.exe`.
 - `ISITCOOKED_UPDATE_FEED=file:///C:/path/feed.json` makes the update check read a local file shaped like GitHub's [latest-release answer](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) instead of asking GitHub. Each asset needs `name`, `browser_download_url` and `digest` (`sha256:<hex>`). Only `file:` URLs work, for the feed and its downloads. To see the banner, build a copy with a lower version number and point it at a feed for your current build.

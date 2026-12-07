@@ -17,11 +17,13 @@ namespace IsItCooked.Services
         volatile SensorCsv csv;
         readonly List<int[]> cores = Native.PhysicalCores();
 
-        /// <summary>Set while the Overview or the Hardware page is showing.</summary>
+        /// <summary>Set while the Overview, the Hardware or the Games page is showing.</summary>
         public bool Wanted { get { return wanted; } set { wanted = value; } }
 
         public HardwareSnapshot Latest { get; private set; }
         public SensorHistory History { get; } = new SensorHistory(120);
+        /// <summary>The hottest CPU and GPU while Counter-Strike 2 ran, this session (Games > Checklist). Memory only.</summary>
+        public GameTemps GameTemps { get; } = new GameTemps(Games.Cs2.IsRunning);
         public IList<int[]> PhysicalCores { get { return cores; } }
 
         /// <summary>A new snapshot, on the UI thread.</summary>
@@ -65,6 +67,7 @@ namespace IsItCooked.Services
                     History.Add(list);
                     if (w != null) w.Write(list, DateTime.Now);
                     Latest = snap;
+                    GameTemps.Add(snap, DateTime.Now);
                     AppState.Ui(() => { var h = Updated; if (h != null) h(snap); });
                 }
                 Thread.Sleep(1000);

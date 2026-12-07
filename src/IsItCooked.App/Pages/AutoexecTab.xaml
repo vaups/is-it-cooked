@@ -1,0 +1,95 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Games > Autoexec: pick a few settings, preview the file, write it with a backup, and restore the backup. The only game
+     file the app changes, and only on a click; the game's process is never touched. -->
+<UserControl x:Class="IsItCooked.Pages.AutoexecTab"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:c="clr-namespace:IsItCooked.Components">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+    <!-- Full width, like the test tabs, so a warning appearing next to a field doesn't make the page jump. -->
+    <StackPanel Margin="0,12,16,24">
+
+      <!-- The game reads the file when it starts. -->
+      <StackPanel x:Name="RunningNote" Orientation="Horizontal" Margin="0,4,0,8" Visibility="Collapsed">
+        <ui:SymbolIcon Symbol="Info24" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{x:Static c:Brand.Info}" />
+        <TextBlock Text="Game running: applies next start" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+      </StackPanel>
+
+      <!-- Only when the file or folder can't be read: "Folder not found", "Couldn't read"... -->
+      <StackPanel x:Name="ProblemPanel" Orientation="Horizontal" Margin="0,4,0,8" Visibility="Collapsed">
+        <ui:SymbolIcon Symbol="Warning24" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{x:Static c:Brand.Warn}" />
+        <TextBlock x:Name="ProblemText" FontSize="14" VerticalAlignment="Center" Foreground="{x:Static c:Brand.Warn}"
+                   AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
+
+      <Border x:Name="FormPanel" Style="{StaticResource Panel}" Margin="0,4,0,0">
+        <StackPanel>
+          <TextBlock x:Name="Loading" Text="Reading..." Style="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite" />
+          <ItemsControl x:Name="Rows" Focusable="False" Grid.IsSharedSizeScope="True">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid Margin="0,4">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="{Binding Label}" Style="{StaticResource FieldLabel}" MinWidth="130" Margin="0,0,16,0"
+                             Background="Transparent" ToolTip="{Binding Tip}" />
+                  <!-- Blank is "Unchanged": no line in the file, so the game keeps its own setting. -->
+                  <ui:TextBox Grid.Column="1" Width="180" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                              PlaceholderText="Unchanged" ToolTip="{Binding Tip}"
+                              Visibility="{Binding IsNumber, Converter={StaticResource BoolToVisibility}}"
+                              AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Tip}" />
+                  <ComboBox Grid.Column="1" Width="180" ItemsSource="{Binding Options}" DisplayMemberPath="Label"
+                            SelectedItem="{Binding Selected}" ToolTip="{Binding Tip}"
+                            Visibility="{Binding IsChoice, Converter={StaticResource BoolToVisibility}}"
+                            AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Tip}" />
+                  <!-- A value the game won't take: what it takes, with an icon so it isn't colour alone. -->
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center"
+                              Visibility="{Binding IsInvalid, Converter={StaticResource BoolToVisibility}}">
+                    <ui:SymbolIcon Symbol="Warning24" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center"
+                                   Foreground="{x:Static c:Brand.Warn}" />
+                    <TextBlock Text="{Binding Problem}" FontSize="13" VerticalAlignment="Center" Foreground="{x:Static c:Brand.Warn}" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <WrapPanel Style="{StaticResource Toolbar}">
+        <ui:Button x:Name="SaveButton" Appearance="Primary" Content="Save" Icon="{ui:SymbolIcon Save24}" MinWidth="110"
+                   Margin="0,0,12,8" IsEnabled="False" Click="Save_Click" />
+        <!-- "1 change", "3 changes"; nothing when there are none. -->
+        <TextBlock x:Name="ChangesText" Style="{StaticResource FieldLabel}" Margin="0,0,24,8" />
+        <ComboBox x:Name="BackupPick" MinWidth="170" Margin="0,0,8,8" Visibility="Collapsed" AutomationProperties.Name="Backup" />
+        <ui:Button x:Name="RestoreButton" Content="Restore" Icon="{ui:SymbolIcon ArrowUndo24}" Margin="0,0,16,8"
+                   Visibility="Collapsed" Click="Restore_Click" />
+        <StackPanel x:Name="StatusPanel" Orientation="Horizontal" Margin="0,0,0,8" VerticalAlignment="Center" Visibility="Collapsed">
+          <ui:SymbolIcon x:Name="StatusIcon" FontSize="16" Margin="0,0,6,0" VerticalAlignment="Center" />
+          <TextBlock x:Name="StatusText" FontSize="14" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+      </WrapPanel>
+
+      <!-- Exactly what Save writes. Hidden when the file can't be read. -->
+      <StackPanel x:Name="PreviewPanel">
+        <TextBlock Text="autoexec.cfg" Style="{StaticResource SectionTitle}" Margin="0,16,0,10" />
+        <TextBox x:Name="Preview" Style="{StaticResource LogBox}" Height="240" AutomationProperties.Name="autoexec.cfg preview" />
+      </StackPanel>
+
+      <!-- Makes sure the game runs the file at every start. The app never edits Steam's files: the player pastes it. -->
+      <TextBlock Text="Launch option" Style="{StaticResource SectionTitle}" />
+      <WrapPanel>
+        <TextBox x:Name="LaunchOption" IsReadOnly="True" IsReadOnlyCaretVisible="True" Width="180" Margin="0,0,8,8"
+                 FontFamily="{StaticResource MonoFont}" FontSize="13" VerticalContentAlignment="Center"
+                 AutomationProperties.Name="Launch option" />
+        <ui:Button Content="Copy" Icon="{ui:SymbolIcon Copy24}" Margin="0,0,12,8" Click="Copy_Click" />
+        <TextBlock x:Name="CopyStatus" Style="{StaticResource FieldLabel}" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite" />
+      </WrapPanel>
+      <TextBlock x:Name="PasteHint" Style="{StaticResource Muted}" Margin="0,2,0,0" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

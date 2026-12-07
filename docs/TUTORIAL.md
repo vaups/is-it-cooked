@@ -174,6 +174,24 @@ The **Drives** tab of **Stability tests** writes test data, reads it back and ch
   icacls D:\ /grant "*S-1-5-11:(OI)(CI)M"
   ```
 
+### Counter-Strike 2
+
+The **Games** page finds CS2 through Steam, in any of your Steam libraries. It never touches the game while it runs: no injection, no overlay, nothing in its memory.
+
+**Crashes** lists CS2's crashes in the time range you picked, newest first, each with its likely cause. The app works it out from where the game crashed and from GPU and hardware errors around the same time:
+
+- **GPU driver**: it crashed in the graphics driver, or the driver reset the GPU. Update the driver, and if that doesn't help, remove it with DDU and install it again.
+- **Unstable RAM**: a hardware error (WHEA) at the same time, or a memory test that failed. Turn off EXPO/XMP and any overclock, then run the memory test.
+- **Out of memory**: Windows ran out of memory for the game. Close other apps and set the page file to *System managed*.
+- **An overlay**, such as Discord's or RivaTuner's: it crashed in that overlay. Turn it off.
+- **Unknown cause**: click **Verify game files**. Steam checks CS2's files and replaces broken ones.
+
+Click a crash to see what it crashed in and its dump files.
+
+**Checklist** shows how Windows is set up for playing: Game Mode, hardware-accelerated GPU scheduling, the power plan, and which overlays and RGB or monitoring tools are running. Keep the page open while you play and **Hottest in game** shows the highest CPU and GPU temperatures. **Memory test** shows the last memory test's result. Each **Settings** button opens the matching page of Windows Settings: the app only reads, and you make any change yourself.
+
+**Autoexec** writes a few well-known settings to CS2's `autoexec.cfg`: FPS limit, menu FPS limit, FPS counter, max ping, sensitivity, scope sensitivity and volume. Every command is in Valve's current CS2 list, with the game's own limits, and there are no "FPS boost" tricks. Leave a field blank to keep the game's own setting. The box below the form shows exactly what **Save** will write. Before it writes, the app copies the old file to `autoexec.cfg.<date>-<time>.bak` in the same folder, and **Restore** puts any backup back. CS2 runs `autoexec.cfg` when it starts. To make sure it does, copy `+exec autoexec` into Steam: right-click CS2, **Properties**, **Launch options**.
+
 ---
 
 ## Part 3: Power users
@@ -201,6 +219,7 @@ To uninstall silently: `"%LocalAppData%\Programs\IsItCooked\Uninstall.exe" /unin
 | Downloaded updates | `%TEMP%\IsItCooked\update` (cleaned up after updating) |
 | Settings (update check, theme, time range) and the GPU driver and BIOS versions the app has seen, with dates | `HKEY_CURRENT_USER\Software\IsItCooked` (the uninstaller removes it) |
 | Uninstall entry | *Settings > Apps* (per-user, nothing system-wide) |
+| CS2's `autoexec.cfg` and its backups (only after you click **Save** or **Restore**) | CS2's `game\csgo\cfg` folder |
 
 The app never changes Windows settings, and it has no telemetry. It only goes online to check for updates (you can turn that off under **Settings**) and to download what you click for: an update or the sensor driver.
 

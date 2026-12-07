@@ -1,0 +1,26 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Games: one game's crash help, performance checklist and autoexec, one tab each. Counter-Strike 2 is the first game.
+     The app never touches the game's process or memory, and writes no game file but the player's own autoexec (on a click). -->
+<Page x:Class="IsItCooked.Pages.GamesPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:c="clr-namespace:IsItCooked.Components"
+      xmlns:p="clr-namespace:IsItCooked.Pages"
+      Title="Games" ScrollViewer.CanContentScroll="False">
+  <Grid Margin="36,20,24,0">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+    <c:PageHeader x:Name="Header" Title="Counter-Strike 2" Margin="0,0,12,0" />
+    <!-- Only when the game isn't found: "Reading...", "Steam not found" or "Not installed". -->
+    <TextBlock x:Name="Missing" Grid.Row="1" Text="Reading..." Style="{StaticResource Muted}" Margin="0,12,0,0"
+               AutomationProperties.LiveSetting="Polite" />
+    <TabControl x:Name="Tabs" Grid.Row="2" Margin="0,16,0,0" Visibility="Collapsed">
+      <TabItem Header="Crashes"><p:GameCrashesTab x:Name="CrashesTab" /></TabItem>
+      <TabItem Header="Checklist"><p:GameChecklistTab x:Name="ChecklistTab" /></TabItem>
+      <TabItem Header="Autoexec"><p:AutoexecTab x:Name="AutoexecTab" /></TabItem>
+    </TabControl>
+  </Grid>
+</Page>

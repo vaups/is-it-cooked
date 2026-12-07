@@ -77,6 +77,9 @@ namespace IsItCooked
                               "   (" + serious + " serious, " + warn + " warning" + (warn == 1 ? "" : "s") + ")");
             }
 
+            sb.AppendLine().AppendLine("GAMES (crashes in the time range, likely cause, dumps and error reports)");
+            foreach (var line in GameCrashes.ReportLines(r.Events, cutoff)) sb.AppendLine(line);
+
             sb.AppendLine().AppendLine("DRIVER, BIOS AND WINDOWS CHANGES (newest first)");
             var changes = (r.Changes ?? new List<SystemChange>()).OrderByDescending(c => c.Time).ToList();
             if (changes.Count == 0) sb.AppendLine("None found.");

@@ -113,6 +113,14 @@ namespace IsItCooked
                 f.Add(Advice.BootTweaks(new Finding(2, "Windows", Dates.Count(tweaks.Count, "boot timer tweak"),
                     string.Join(", ", tweaks.ToArray()) + ": 'gaming tweaks' that force a platform timer (HAL event 17) and usually hurt more than help."), tweaks));
 
+            // The games' own crashes (only a warning: a game can crash on a healthy PC). GPU and hardware errors near them
+            // are looked for in all the events, so one just before the range still counts.
+            foreach (var game in Games.All)
+            {
+                var crashes = GameCrashes.Find(x.Events, game, since);
+                if (crashes.Count > 0) f.Add(GameCrashes.Overview(game, crashes, x.Events, x.GpuVendor, x.Now));
+            }
+
             if (x.BiosDate != DateTime.MinValue && x.BiosDate < x.Now.AddMonths(-9))
                 f.Add(Advice.OldBios(new Finding(2, "Firmware", "Old BIOS (" + Dates.Long(x.BiosDate) + ")", "Newer versions often fix memory, PCIe and stability problems.")));
             // Screen, PCIe slot, battery and power limit. Not about the time range: they read the PC as it is now.

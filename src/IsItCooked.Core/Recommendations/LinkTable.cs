@@ -195,6 +195,20 @@ namespace IsItCooked
             }
         }
 
+        /// <summary>
+        /// Whether a button may open this: an https page, Steam's "verify game files" (steam://validate/&lt;app id&gt;), or a
+        /// page of Windows Settings (ms-settings:). Anything else is a bug, not something to open.
+        /// </summary>
+        public static bool CanOpen(string target)
+        {
+            if (string.IsNullOrEmpty(target)) return false;
+            if (target.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return true;
+            return System.Text.RegularExpressions.Regex.IsMatch(target, @"^(steam://validate/\d+|ms-settings:[a-z0-9-]+)$");
+        }
+
+        /// <summary>Steam checks the game's files and fixes any that are broken or missing. Changes nothing else.</summary>
+        public static string SteamValidate(int appId) { return "steam://validate/" + appId; }
+
         /// <summary>"0x124", as Windows and Microsoft's pages write stop codes.</summary>
         public static string Hex(uint code) { return "0x" + code.ToString("X"); }
 

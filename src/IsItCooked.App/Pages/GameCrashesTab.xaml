@@ -1,0 +1,50 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Games > Crashes: the game's own crashes in the app's time range (count, how long ago the last one was, one row each with
+     its likely cause, details on click), then the causes with steps and buttons on click. The GPU and hardware errors
+     around each crash decide its cause. No crashes: one word. -->
+<UserControl x:Class="IsItCooked.Pages.GameCrashesTab"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:IsItCooked.Components">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+    <StackPanel Margin="0,12,16,24">
+      <WrapPanel Style="{StaticResource Toolbar}">
+        <c:RangePicker x:Name="RangeBar" ShowHiddenCount="False" />
+      </WrapPanel>
+
+      <!-- "3 crashes" or "None"; "Last: 2 days ago". -->
+      <TextBlock x:Name="CountText" Text="Scanning..." FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0"
+                 Foreground="{DynamicResource TextFillColorPrimaryBrush}" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="LastText" Style="{StaticResource Muted}" FontSize="12" Margin="0,4,0,0" Visibility="Collapsed" />
+
+      <!-- One row per crash, newest first: when, and the likely cause (a screen reader says the row's ToString). A click
+           shows what it crashed in and its dump and report files below, like the Crashes page. -->
+      <StackPanel x:Name="RowsPanel" Margin="0,12,0,0" Visibility="Collapsed">
+        <DataGrid x:Name="Rows" Style="{StaticResource Table}" c:Scrolling.PassWheelToPage="True" VerticalScrollBarVisibility="Disabled"
+                  AutomationProperties.Name="Crashes" SelectionChanged="Rows_SelectionChanged">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="When" Binding="{Binding When}" Width="150" />
+            <DataGridTextColumn Header="Cause" Binding="{Binding Cause}" Width="*">
+              <DataGridTextColumn.ElementStyle>
+                <Style TargetType="TextBlock">
+                  <Setter Property="Foreground" Value="{Binding Tone, Converter={StaticResource ToneBrush}}" />
+                  <Setter Property="FontWeight" Value="SemiBold" />
+                  <Setter Property="TextWrapping" Value="Wrap" />
+                </Style>
+              </DataGridTextColumn.ElementStyle>
+            </DataGridTextColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+        <TextBox x:Name="Details" Style="{StaticResource LogBox}" AutomationProperties.Name="Details" Margin="0,8,0,0" Visibility="Collapsed" />
+      </StackPanel>
+
+      <!-- The likely causes: what it means, steps and buttons on click. -->
+      <StackPanel x:Name="CausesSection" Visibility="Collapsed">
+        <TextBlock Text="Causes" Style="{StaticResource SectionTitle}" />
+        <Border Style="{StaticResource Panel}" Padding="12">
+          <c:FindingList x:Name="CausesList" />
+        </Border>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

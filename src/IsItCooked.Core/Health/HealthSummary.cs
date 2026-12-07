@@ -37,10 +37,12 @@ namespace IsItCooked
 
         /// <summary>Settings and tool pile-up are worth fixing, but they don't make the PC itself cooked.</summary>
         static readonly string[] SetupAreas = { "Windows", "Firmware", "Software" };
+        /// <summary>Nor do a game's crashes: a game can crash on a healthy PC, and a GPU or hardware error behind them counts on its own.</summary>
+        static readonly string[] NotThePc = SetupAreas.Concat(new[] { "Games" }).ToArray();
 
         public static int WorstLevel(IEnumerable<Finding> findings)
         {
-            return findings.Where(f => Array.IndexOf(SetupAreas, f.Area) < 0).Select(f => f.Level).DefaultIfEmpty(0).Max();
+            return findings.Where(f => Array.IndexOf(NotThePc, f.Area) < 0).Select(f => f.Level).DefaultIfEmpty(0).Max();
         }
 
         /// <summary>"Cooked", "Getting toasty" or "Not cooked".</summary>
