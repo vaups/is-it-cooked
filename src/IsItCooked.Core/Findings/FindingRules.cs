@@ -51,9 +51,12 @@ namespace IsItCooked
     /// </summary>
     public static class FindingRules
     {
-        /// <summary>Low-level hardware-access drivers installed by RGB, monitoring and tuning tools.</summary>
+        /// <summary>
+        /// Low-level hardware-access drivers installed by RGB, monitoring and tuning tools, matched at the start of the
+        /// driver's name: anywhere in it, "gdrv" would also match Windows' own EhStorTcgDrv.
+        /// </summary>
         static readonly string[] HardwareAccessDrivers =
-            { "gdrv", "GVCIDrv", "MSIO", "CTIIO", "CorsairLLAccess", "cpuz", "RyzenMaster", "inpout", "WinRing0", "RTCore", "NTIOLib", "HwRwDrv", "AsIO", "GLCKIO", "EneIo" };
+            { "gdrv", "GVCIDrv", "MSIO", "CTIIO", "CorsairLLAccess", "cpuz", "AMDRyzenMaster", "inpout", "WinRing0", "RTCore", "NTIOLib", "HwRwDrv", "AsIO", "GLCKIO", "EneIo" };
 
         /// <summary>Boot options that some "gaming tweak" guides set.</summary>
         static readonly string[] TimerTweaks = { "useplatformtick", "disabledynamictick", "useplatformclock" };
@@ -154,7 +157,7 @@ namespace IsItCooked
                     "Only Hibernate and Fast Startup use it.")));
 
             var hwDrivers = (x.RunningDrivers ?? new List<string>())
-                .Where(n => n != null && HardwareAccessDrivers.Any(k => n.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
+                .Where(n => n != null && HardwareAccessDrivers.Any(k => n.StartsWith(k, StringComparison.OrdinalIgnoreCase))).ToList();
             if (hwDrivers.Count >= 3)
                 f.Add(Advice.ToolDrivers(new Finding(2, "Software", hwDrivers.Count + " RGB and monitoring drivers",
                     string.Join(", ", hwDrivers.ToArray()) + ". Several tools reading the same sensors at once can cause hangs.")));

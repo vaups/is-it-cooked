@@ -428,6 +428,16 @@ namespace IsItCooked.Tests
         }
 
         [TestMethod]
+        public void ToolDriversMatchByTheStartOfTheName()
+        {
+            var x = Healthy();
+            x.RunningDrivers.AddRange(new[] { "cpuz162", "GLCKIO2", "EhStorTcgDrv", "MsLldp" });
+            Assert.IsFalse(Run(x).Any(f => f.Area == "Software"), "Windows' own EhStorTcgDrv has 'gdrv' inside, but isn't a tool driver");
+            x.RunningDrivers.Add("AMDRyzenMasterDriverV31");
+            StringAssert.StartsWith(One(Run(x), "Software", "3 RGB and monitoring drivers").Detail, "cpuz162, GLCKIO2, AMDRyzenMasterDriverV31.");
+        }
+
+        [TestMethod]
         public void WorstFindingsComeFirstAndTiesKeepTheirOrder()
         {
             var x = Healthy();
