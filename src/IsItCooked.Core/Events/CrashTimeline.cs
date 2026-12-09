@@ -7,7 +7,7 @@ namespace IsItCooked
 {
     public enum TimelineUnit { Hour, Day, Week, Month }
 
-    /// <summary>One bar of the crash timeline: the rows of the Crashes &amp; errors list in one hour, day, week or month.</summary>
+    /// <summary>One bar of the crash timeline: the Crashes &amp; errors in one hour, day, week or month, one row per crash.</summary>
     public sealed class TimelineBucket
     {
         public DateTime Start, End;
@@ -79,13 +79,61 @@ namespace IsItCooked
             return !(r.Event != null && r.Event.Category == "Info" && r.Event.Severity == 0);
         }
 
+        /// <summary>How far apart the rows of one crash can be: the dump's crash time, then the entries Windows writes on the reboot.</summary>
+        public static readonly TimeSpan SameCrash = TimeSpan.FromMinutes(10);
+
+        /// <summary>
+        /// One row per crash, oldest first. A blue screen leaves up to five rows: its dump, Windows Error Reporting's entries,
+        /// "rebooted after a blue screen" and "the previous shutdown was unexpected". A hard reset leaves the last two. Each
+        /// crash keeps its most serious row, the earliest of those (a blue screen's dump, with the true crash time). A second
+        /// dump or reboot entry starts a new crash, so blue screens minutes apart still count apart. Other rows pass through.
+        /// </summary>
+        public static List<CrashRow> OnePerCrash(IEnumerable<CrashRow> rows)
+        {
+            var result = new List<CrashRow>();
+            List<CrashRow> crash = null;
+            foreach (var r in (rows ?? Enumerable.Empty<CrashRow>()).OrderBy(r => r.Time))
+            {
+                string part = CrashPart(r);
+                if (part == null) { result.Add(r); continue; }
+                bool same = crash != null && r.Time - crash[0].Time <= SameCrash && (part == "" || !crash.Any(x => CrashPart(x) == part));
+                if (!same)
+                {
+                    if (crash != null) result.Add(Lead(crash));
+                    crash = new List<CrashRow>();
+                }
+                crash.Add(r);
+            }
+            if (crash != null) result.Add(Lead(crash));
+            return result.OrderBy(r => r.Time).ToList();
+        }
+
+        /// <summary>
+        /// Which part of a crash's trail a row is: "dump", or the reboot entry's source (one of each per crash), "" for Windows
+        /// Error Reporting (one or two per blue screen), null for rows of their own (GPU, disk, hardware, app crashes).
+        /// </summary>
+        static string CrashPart(CrashRow r)
+        {
+            if (r.Dump != null) return "dump";
+            if (r.Event == null) return null;
+            if (r.Event.Category == "BSOD") return "";
+            if (r.Event.Category == "Shutdown") return r.Event.Source ?? "";
+            return null;
+        }
+
+        static CrashRow Lead(List<CrashRow> crash)
+        {
+            return crash.OrderByDescending(x => x.Level).ThenBy(x => x.Time).First();
+        }
+
         /// <summary>
         /// Buckets from <paramref name="cutoff"/> (or the oldest row, for everything) to <paramref name="now"/>. Hours up to two
-        /// days, days up to 200 days, then weeks, then months, so the bars stay wide enough to see and click.
+        /// days, days up to 200 days, then weeks, then months, so the bars stay wide enough to see and click. Each crash counts
+        /// once (<see cref="OnePerCrash"/>).
         /// </summary>
         public static Timeline Build(IEnumerable<CrashRow> rows, IEnumerable<SystemChange> changes, DateTime cutoff, DateTime now)
         {
-            var list = (rows ?? Enumerable.Empty<CrashRow>()).Where(r => Counts(r) && r.Time >= cutoff && r.Time <= now).OrderBy(r => r.Time).ToList();
+            var list = OnePerCrash((rows ?? Enumerable.Empty<CrashRow>()).Where(r => Counts(r) && r.Time >= cutoff && r.Time <= now));
             DateTime from = cutoff;
             if (from == DateTime.MinValue) from = list.Count > 0 ? list[0].Time : now.AddDays(-30);
             if (from > now) from = now;

@@ -27,6 +27,15 @@ namespace IsItCooked.Tests
 
         static SystemChange Driver(DateTime t, string name) { return new SystemChange { Time = t, Kind = ChangeKind.GpuDriver, Key = "gpu-10de-2702", Name = name }; }
 
+        /// <summary>Kernel-Power 41 (serious) or EventLog 6008 "the previous shutdown was unexpected" (a warning).</summary>
+        static CrashEvent Reboot(DateTime t, string source)
+        {
+            bool kp = source == "Microsoft-Windows-Kernel-Power";
+            return new CrashEvent { Time = t, Category = "Shutdown", Source = source, Id = kp ? 41 : 6008, Severity = kp ? 2 : 1, Summary = "reboot" };
+        }
+
+        static DumpInfo Dump(DateTime crash, DateTime file) { return new DumpInfo { Path = @"C:\Windows\Minidump\" + crash.ToString("HHmmss") + ".dmp", CrashTime = crash, FileTime = file, BugCheck = 0xBE }; }
+
         [TestMethod]
         public void TheBarsFitTheRange()
         {
@@ -70,6 +79,49 @@ namespace IsItCooked.Tests
             var nov20 = t.Buckets.Single(b => b.Start == new DateTime(2026, 11, 20));
             Assert.AreEqual("Nov 20: none. NVIDIA driver 581.80 installed.", nov20.Describe(Now));
             Assert.AreEqual("1 crash, 1 warning, 1 app crash. Last one Dec 1.", t.Summary(Now));
+        }
+
+        [TestMethod]
+        public void EachCrashCountsOnce()
+        {
+            var day = new DateTime(2026, 12, 4);
+            const string power = "Microsoft-Windows-Kernel-Power";
+            var events = new List<CrashEvent>
+            {
+                // A hard reset after GPU errors: the GPU errors count, the reset's two entries count once.
+                Ev(day.AddHours(17).AddMinutes(13), "GPU"),
+                Ev(day.AddHours(17).AddMinutes(13).AddSeconds(3), "GPU"),
+                Reboot(day.AddHours(17).AddMinutes(14).AddSeconds(11), power),
+                Reboot(day.AddHours(17).AddMinutes(14).AddSeconds(20), "EventLog"),
+                // A blue screen: its dump (below), then the reboot's entries, with two from Windows Error Reporting.
+                Reboot(day.AddHours(20).AddMinutes(23).AddSeconds(18), power),
+                Reboot(day.AddHours(20).AddMinutes(23).AddSeconds(27), "EventLog"),
+                Bsod(day.AddHours(20).AddMinutes(23).AddSeconds(27)),
+                Bsod(day.AddHours(20).AddMinutes(23).AddSeconds(27)),
+                // Another blue screen four minutes later counts apart.
+                Reboot(day.AddHours(20).AddMinutes(27).AddSeconds(5), power),
+                Bsod(day.AddHours(20).AddMinutes(27).AddSeconds(9)),
+                // "The previous shutdown was unexpected" on its own stays a warning.
+                Reboot(day.AddHours(23), "EventLog"),
+                Ev(day.AddHours(23).AddMinutes(1), "Info", 0),
+            };
+            var dumps = new List<DumpInfo>
+            {
+                Dump(day.AddHours(20).AddMinutes(22).AddSeconds(48), day.AddHours(20).AddMinutes(23).AddSeconds(11)),
+                Dump(day.AddHours(20).AddMinutes(26).AddSeconds(30), day.AddHours(20).AddMinutes(27)),
+            };
+            var rows = CrashList.Build(events, dumps, DateTime.MinValue, false);
+            Assert.AreEqual(14, rows.Count, "the list keeps every row");
+
+            var t = CrashTimeline.Build(rows, null, TimeRange.Month.Cutoff(Now), Now);
+            var dec4 = t.Buckets.Single(b => b.Start == day);
+            Assert.AreEqual("Dec 4: 5 crashes, 1 warning.", dec4.Describe(Now), "2 GPU errors, 1 hard reset, 2 blue screens");
+            CollectionAssert.AreEqual(dumps.Select(d => d.CrashTime.Value).ToList(), dec4.Rows.Where(r => r.Dump != null).Select(r => r.Time).ToList(),
+                "a blue screen counts as its dump, at the crash time");
+            Assert.AreEqual(5, CrashTimeline.OnePerCrash(rows.Where(r => r.Event == null || r.Event.Category != "GPU")).Count, "without the GPU errors: 1 reset, 2 blue screens, 1 warning, 1 note");
+
+            var report = HealthReport.Build(new ReportInput { Created = Now, Range = TimeRange.Month, Events = events, Dumps = dumps });
+            StringAssert.Contains(report, "2026-12-04    6  ######   (5 serious, 1 warning)");
         }
 
         [TestMethod]

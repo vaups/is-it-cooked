@@ -77,8 +77,8 @@ namespace IsItCooked
                 foreach (var line in Describe(f)) sb.AppendLine("    " + line);
             }
 
-            sb.AppendLine().AppendLine("CRASH TIMELINE (events per day, days with events only; app crashes left out)");
-            var rows = CrashList.Build(r.Events, r.Dumps, cutoff, false).Where(CrashTimeline.Counts).ToList();
+            sb.AppendLine().AppendLine("CRASH TIMELINE (per day, each crash once, days with events only; app crashes left out)");
+            var rows = CrashTimeline.OnePerCrash(CrashList.Build(r.Events, r.Dumps, cutoff, false).Where(CrashTimeline.Counts));
             if (rows.Count == 0) sb.AppendLine("No events in this range.");
             foreach (var day in rows.GroupBy(x => x.Time.Date).OrderBy(g => g.Key))
             {
