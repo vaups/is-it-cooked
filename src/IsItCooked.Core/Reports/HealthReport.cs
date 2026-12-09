@@ -144,7 +144,7 @@ namespace IsItCooked
                 string line = GpuCheckCompare.Line(cmp);
                 yield return "Since " + before.Info.Start.ToString("yyyy-MM-dd HH:mm", inv) + ": " + (Known(line) ? line : "about the same");
                 foreach (var s in cmp.Stats.Where(x => x.Change != GpuChange.Same))
-                    yield return "    " + s.Label + ": " + s.Older + " → " + s.Newer + " (" + s.Change.ToString().ToLowerInvariant() + ")";
+                    yield return "    " + s.Label + ": " + s.Older + " → " + s.Newer + (s.Change == GpuChange.Changed ? "" : " (" + s.Change.ToString().ToLowerInvariant() + ")");
                 foreach (var v in cmp.Verdicts)
                     yield return "    " + v.Title + ": " + v.Change.ToString().ToLowerInvariant() + Shares(v.OlderShare, v.NewerShare);
                 foreach (var b in cmp.Between) yield return "    In between: " + b;
@@ -161,10 +161,7 @@ namespace IsItCooked
             }
         }
 
-        static string CheckMinutes(GpuCheckInfo i)
-        {
-            return Math.Max(1, (int)Math.Round(i.Duration.TotalMinutes)).ToString(CultureInfo.InvariantCulture) + " min";
-        }
+        static string CheckMinutes(GpuCheckInfo i) { return GpuCheck.Minutes(i); }
 
         static string Shares(double? older, double? newer)
         {

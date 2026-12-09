@@ -621,7 +621,7 @@ namespace IsItCooked.Pages
         /// <summary>A check, the same across reloads: a pin or a note doesn't change it.</summary>
         static string CheckKey(GpuCheckInfo i) { return (i.Path ?? "") + "|" + i.Start.Ticks + "|" + i.End.Ticks; }
 
-        static string Minutes(GpuCheckInfo i) { return Math.Max(1, (int)Math.Round(i.Duration.TotalMinutes)) + " min"; }
+        static string Minutes(GpuCheckInfo i) { return GpuCheck.Minutes(i); }
 
         // ---- rows ----
 
@@ -688,7 +688,7 @@ namespace IsItCooked.Pages
                 Label = s.Label ?? "";
                 Older = s.Older ?? "";
                 Newer = s.Newer ?? "";
-                Word = s.Change == GpuChange.Same ? "" : s.Change.ToString();
+                Word = s.Change == GpuChange.Same || s.Change == GpuChange.Changed ? "" : s.Change.ToString();
                 Tone = s.Change == GpuChange.Better ? Tone.Good : s.Change == GpuChange.Worse ? Tone.Bad : Tone.Info;
             }
 

@@ -24,8 +24,13 @@ namespace IsItCooked
             public Func<double, string> Format = Whole;
             /// <summary>" °C", " MHz", "%". A unit after a space is written once in the "vs last check" line: "104 → 88 °C".</summary>
             public string Unit = "";
-            /// <summary>+1: higher is better. -1: lower is better. 0: neither, so it's always Same.</summary>
+            /// <summary>+1: higher is better. -1: lower is better. 0: neither, so it's always Same, unless <see cref="Neutral"/>.</summary>
             public int Better;
+            /// <summary>
+            /// A move of <see cref="Min"/> or more is worth showing but is neither better nor worse: Changed. GPU load drops
+            /// with a frame cap or a CPU limit as well as with a problem.
+            /// </summary>
+            public bool Neutral;
             /// <summary>The smallest change that counts, so 74 → 75 °C stays Same.</summary>
             public double Min;
             /// <summary>What <see cref="Min"/> and the direction apply to, when it isn't the number itself (the PCIe link).</summary>
@@ -94,7 +99,7 @@ namespace IsItCooked
             var rows = new List<Row>
             {
                 new Row { Label = "Game time", Older = a.CountedSeconds / 60.0, Newer = b.CountedSeconds / 60.0, Unit = " min" },
-                new Row { Label = "GPU load", Older = a.Load, Newer = b.Load, Unit = "%", Better = 1, Min = 3 },
+                new Row { Label = "GPU load", Older = a.Load, Newer = b.Load, Unit = "%", Neutral = true, Min = 3 },
                 new Row { Label = "Clock", Older = a.ClockMhz, Newer = b.ClockMhz, Unit = " MHz", Better = 1, Min = 50 },
                 new Row { Label = "Temperature", Older = a.TempC, Newer = b.TempC, Unit = " °C", Better = -1, Min = 3 },
                 new Row { Label = "Hot spot", Older = a.HotSpotC, Newer = b.HotSpotC, Unit = " °C", Better = -1, Min = 3 },
@@ -126,10 +131,11 @@ namespace IsItCooked
 
         static GpuChange Change(Row r)
         {
-            if (r.Better == 0 || !r.Older.HasValue || !r.Newer.HasValue) return GpuChange.Same;
+            if ((r.Better == 0 && !r.Neutral) || !r.Older.HasValue || !r.Newer.HasValue) return GpuChange.Same;
             if (r.Format(r.Older.Value) == r.Format(r.Newer.Value)) return GpuChange.Same;   // never "74 → 74 °C, Worse"
             double d = r.Rank(r.Newer.Value) - r.Rank(r.Older.Value);
             if (Math.Abs(d) < r.Min) return GpuChange.Same;
+            if (r.Neutral) return GpuChange.Changed;
             return d * r.Better > 0 ? GpuChange.Better : GpuChange.Worse;
         }
 

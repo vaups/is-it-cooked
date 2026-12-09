@@ -512,5 +512,20 @@ namespace IsItCooked.Tests
                 CollectionAssert.AreEqual(invariant, GpuCheck.Analyze(Nvidia(), samples).Verdicts.Select(Text).ToList(), culture);
             }
         }
+
+        [TestMethod]
+        public void AChecksLengthIsItsGameTime()
+        {
+            var i = new GpuCheckInfo { Start = new DateTime(2026, 12, 7, 4, 56, 37), End = new DateTime(2026, 12, 7, 5, 7, 37) };
+            Assert.AreEqual("11 min", GpuCheck.Minutes(i), "game time not known: the recorded time");
+            i.GameSeconds = 8 * 60 + 29;
+            Assert.AreEqual("8 min", GpuCheck.Minutes(i));
+            i.GameSeconds = 8 * 60 + 30;
+            Assert.AreEqual("9 min", GpuCheck.Minutes(i), "rounded like the stats line");
+            Assert.AreEqual("9 min", GpuCheck.StatsLine(new GpuCheckStats { CountedSeconds = 8 * 60 + 30 }));
+            i.GameSeconds = 45;
+            Assert.AreEqual("45 s", GpuCheck.Minutes(i));
+            Assert.AreEqual("", GpuCheck.Minutes(null));
+        }
     }
 }

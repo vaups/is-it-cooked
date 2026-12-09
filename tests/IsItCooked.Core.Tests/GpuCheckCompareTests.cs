@@ -138,7 +138,7 @@ namespace IsItCooked.Tests
             newer.Stats.Load = 81;
             newer.Stats.PcieGen = 1;
             c = GpuCheckCompare.Compare(older, newer, null);
-            Assert.AreEqual(GpuChange.Worse, Row(c, "GPU load").Change);
+            Assert.AreEqual(GpuChange.Changed, Row(c, "GPU load").Change, "lower load is neither better nor worse: a frame cap lowers it too");
             Assert.AreEqual(GpuChange.Worse, Row(c, "PCIe link").Change);
             Assert.AreEqual("Gen1 x16", Row(c, "PCIe link").Newer);
             Assert.AreEqual("PCIe link Gen4 x16 → Gen1 x16 · GPU load 96% → 81%", GpuCheckCompare.Line(c));

@@ -4,7 +4,7 @@
   <PropertyGroup>
     <!-- The app's version: major.minor.patch. Change it here for a release, or build a test copy with .\build.ps1 -Version 2.0.1.
          It goes into every exe and DLL as x.y.z.0 (the in-app updater compares it with the release tag) and into the exe manifests. -->
-    <IsItCookedVersion Condition="'$(IsItCookedVersion)' == ''">2.1.4</IsItCookedVersion>
+    <IsItCookedVersion Condition="'$(IsItCookedVersion)' == ''">2.1.5</IsItCookedVersion>
     <Version>$(IsItCookedVersion)</Version>
     <AssemblyVersion>$(IsItCookedVersion).0</AssemblyVersion>
     <FileVersion>$(IsItCookedVersion).0</FileVersion>

@@ -84,6 +84,7 @@ namespace IsItCooked
             w.WriteLine(HeaderLine("game", i.Game));
             w.WriteLine(HeaderLine("note", i.Note));
             w.WriteLine(HeaderLine("pinned", i.Pinned ? "yes" : "no"));
+            w.WriteLine(HeaderLine("gameseconds", GameSeconds(check.Samples).ToString(Inv)));
             w.WriteLine(Columns);
             foreach (var s in check.Samples ?? new List<GpuSample>())
             {
@@ -136,7 +137,13 @@ namespace IsItCooked
                 last = s.Time;
                 check.Samples.Add(s);
             }
+            if (samples) check.Info.GameSeconds = GameSeconds(check.Samples);   // the samples, not the header, have the last word
             return check;
+        }
+
+        static int GameSeconds(IEnumerable<GpuSample> samples)
+        {
+            return (samples ?? Enumerable.Empty<GpuSample>()).Count(GpuCheck.IsCounted);
         }
 
         static bool IsTitle(string line)
@@ -164,6 +171,7 @@ namespace IsItCooked
                 case "game": info.Game = OneLine(value); break;
                 case "note": info.Note = OneLine(value); break;
                 case "pinned": info.Pinned = value.Equals("yes", StringComparison.OrdinalIgnoreCase) || value.Equals("true", StringComparison.OrdinalIgnoreCase); break;
+                case "gameseconds": if (int.TryParse(value, NumberStyles.Integer, Inv, out n) && n >= 0) info.GameSeconds = n; break;
             }
         }
 
@@ -278,13 +286,14 @@ namespace IsItCooked
 
         // ---- the folder ----
 
-        /// <summary>Every saved check's header, newest first. Samples aren't read.</summary>
+        /// <summary>Every saved check's header, newest first. Samples are read only for a check whose header lacks its game time.</summary>
         public static List<GpuCheckInfo> List(string folder = null)
         {
             var list = new List<GpuCheckInfo>();
             foreach (var path in CheckFiles(folder ?? Folder))
             {
                 var check = ReadFile(path, false);
+                if (check != null && !check.Info.GameSeconds.HasValue) check = ReadFile(path, true) ?? check;
                 if (check != null) list.Add(check.Info);
             }
             return list.OrderByDescending(i => i.Start).ThenByDescending(i => i.Path, StringComparer.OrdinalIgnoreCase).ToList();
@@ -301,6 +310,7 @@ namespace IsItCooked
         {
             // Someone else's check (Open file…) is shown, never added to the list.
             if (check == null || check.Info == null || check.Info.ReadOnly) return null;
+            check.Info.GameSeconds = GameSeconds(check.Samples);
             folder = folder ?? Folder;
             string tmp = null;
             lock (Gate)

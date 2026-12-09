@@ -73,7 +73,8 @@ namespace IsItCooked.Pages
             InsightText.Text = insight.Text;
             InsightText.ToolTip = insight.Detail;
             AutomationProperties.SetHelpText(InsightText, insight.Detail);
-            InsightStrip.Background = Brand.For(insight.Tone);
+            InsightIcon.Symbol = ToneSymbolConverter.For(insight.Tone);
+            InsightIcon.Foreground = Brand.For(insight.Tone);
             // Already showing only the events since that change: no need for the button.
             var since = TimeRange.SinceChange(insight.Change, DateTime.Now);
             InsightButton.Visibility = State.Range.Id == since.Id ? Visibility.Collapsed : Visibility.Visible;

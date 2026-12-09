@@ -112,6 +112,7 @@ namespace IsItCooked.Tests
             Assert.AreEqual("cs2.exe", i.Game);
             Assert.AreEqual("Mirage, high settings", i.Note);
             Assert.IsTrue(i.Pinned);
+            Assert.AreEqual(2, i.GameSeconds, "the samples at 30%+ load");
             Assert.IsNull(i.Path);
             Assert.IsFalse(i.ReadOnly);
             Assert.AreEqual(3, back.Samples.Count);
@@ -140,6 +141,7 @@ namespace IsItCooked.Tests
                 "# game: cs2.exe",
                 "# note: Mirage, high settings",
                 "# pinned: no",
+                "# gameseconds: 2",
                 "time,counted,load,clock,maxclock,temp,hotspot,power,powerlimit,vram,vramtotal,pciegen,pcielanes,pciemaxgen,pciemaxlanes,cputhread,flags,gamefront",
                 "0,1,96.5,2610,3105,74.25,86,310.4,320,9318.5,16376,4,16,4,16,45.5,4,",
                 "5,0,12,,,,,,,,,,,,,,,",
@@ -185,6 +187,20 @@ namespace IsItCooked.Tests
             Assert.IsNull(c.Samples[1].Flags, "no flags column: no flags");
             Assert.IsNull(c.Samples[1].GameInFront, "no gamefront column (2.1.0): only 30% load counts");
             Assert.IsNull(c.Samples[1].PcieGen);
+            Assert.AreEqual(2, c.Info.GameSeconds, "no gameseconds line (2.1.4 and older): worked out from the samples");
+        }
+
+        [TestMethod]
+        public void TheSamplesHaveTheLastWordOnGameTime()
+        {
+            var c = Parse(
+                "# Is It Cooked? GPU check",
+                "# format: 1",
+                "# gameseconds: 600",   // edited by hand, or wrong
+                "time,load",
+                "0,95",
+                "1,12");
+            Assert.AreEqual(1, c.Info.GameSeconds);
         }
 
         [TestMethod]
@@ -318,11 +334,36 @@ namespace IsItCooked.Tests
             Assert.AreEqual(4, list.Count);
             Assert.AreEqual(later, list[0].Path, "newest first");
             Assert.AreEqual("cs2.exe", list[0].Game);
+            Assert.AreEqual(10, list[0].GameSeconds, "from the header");
+            Assert.AreEqual(10, c.Info.GameSeconds, "set when saved");
 
             var loaded = GpuCheckStore.Load(later);
             Assert.AreEqual(10, loaded.Samples.Count);
             Assert.AreEqual(later, loaded.Info.Path);
             Assert.IsFalse(loaded.Info.ReadOnly);
+        }
+
+        [TestMethod]
+        public void TheListWorksOutAnOldChecksGameTime()
+        {
+            Directory.CreateDirectory(folder);
+            string path = Path.Combine(folder, "20261207-045637.csv");
+            File.WriteAllLines(path, new[]
+            {
+                "# Is It Cooked? GPU check",
+                "# format: 1",
+                "# app: 2.1.1",
+                "# start: 2026-12-07 04:56:37",
+                "# end: 2026-12-07 05:07:37",   // 11 minutes recorded
+                "time,counted,load",
+                "0,1,95",
+                "1,1,96",
+                "2,0,20",
+            });
+            var info = GpuCheckStore.List(folder).Single();
+            Assert.AreEqual(2, info.GameSeconds);
+            Assert.AreEqual(path, info.Path);
+            Assert.AreEqual(new DateTime(2026, 12, 7, 5, 7, 37), info.End);
         }
 
         [TestMethod]

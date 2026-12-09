@@ -221,7 +221,7 @@
                 <DataTemplate.Triggers>
                   <!-- The check shown above. -->
                   <DataTrigger Binding="{Binding IsShown}" Value="True">
-                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource SelectedFillBrush}" />
                   </DataTrigger>
                 </DataTemplate.Triggers>
               </DataTemplate>

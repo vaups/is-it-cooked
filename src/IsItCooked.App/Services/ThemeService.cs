@@ -49,6 +49,14 @@ namespace IsItCooked.Services
             Color text = res["TextFillColorPrimary"] is Color ? (Color)res["TextFillColorPrimary"] : (dark ? Colors.White : Color.FromRgb(27, 27, 27));
             Color muted = res["TextFillColorSecondary"] is Color ? (Color)res["TextFillColorSecondary"] : (dark ? Color.FromRgb(200, 200, 200) : Color.FromRgb(96, 96, 96));
             Brand.Apply(dark, text, muted);
+
+            // Selection is a full fill, a step stronger than the hover fill, never a bar on the side. WPF UI's menu draws a
+            // bar next to the open page and fills it like a hovered one: the bar goes, the fill is this one.
+            var selected = new SolidColorBrush(dark ? Color.FromArgb(0x1C, 255, 255, 255) : Color.FromArgb(0x12, 0, 0, 0));
+            selected.Freeze();
+            res["SelectedFillBrush"] = selected;
+            res["NavigationViewItemBackgroundSelected"] = selected;
+            res["NavigationViewSelectionIndicatorForeground"] = Brushes.Transparent;
         }
     }
 }

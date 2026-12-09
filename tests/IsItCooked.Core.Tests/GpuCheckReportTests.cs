@@ -127,6 +127,17 @@ namespace IsItCooked.Tests
         }
 
         [TestMethod]
+        public void TheReportGivesGameTimeLikeTheResult()
+        {
+            var latest = Check(new DateTime(2026, 12, 19, 19, 2, 0), 0);
+            latest.Info.End = latest.Info.Start.AddMinutes(11);   // recorded for 11 minutes,
+            latest.Info.GameSeconds = 8 * 60;                      // 8 of them in the game
+            var lines = Lines(Input(latest, null));
+            StringAssert.StartsWith(lines[0], "Latest: 2026-12-19 19:02, 8 min, ");
+            StringAssert.StartsWith(lines.Last(), "2026-12-19 19:02   8 min  ");
+        }
+
+        [TestMethod]
         public void TheReportSectionIsTheSameUnderAnyLanguageSetting()
         {
             Func<string> build = () =>

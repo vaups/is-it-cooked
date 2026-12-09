@@ -312,7 +312,7 @@ namespace IsItCooked
         {
             if (s == null) return "";
             var parts = new List<string>();
-            if (s.CountedSeconds > 0) parts.Add(s.CountedSeconds < 60 ? s.CountedSeconds.ToString(Inv) + " s" : Round(s.CountedSeconds / 60.0).ToString(Inv) + " min");
+            if (s.CountedSeconds > 0) parts.Add(GameTime(s.CountedSeconds));
             if (s.Load.HasValue) parts.Add("GPU " + Pct0(s.Load.Value));
             if (s.ClockMhz.HasValue) parts.Add(Mhz(s.ClockMhz.Value) + (s.PeakClockMhz.HasValue ? " of " + Mhz(s.PeakClockMhz.Value) : "") + " MHz");
             if (s.TempC.HasValue) parts.Add(Deg(s.TempC.Value) + (s.HotSpotC.HasValue ? " (hot spot " + Deg(s.HotSpotC.Value) + ")" : ""));
@@ -320,6 +320,23 @@ namespace IsItCooked
             if (s.PowerW.HasValue) parts.Add(Round(s.PowerW.Value).ToString(Inv) + (s.PowerLimitW.HasValue ? " of " + Round(s.PowerLimitW.Value).ToString(Inv) : "") + " W");
             if (s.VramUsedMb.HasValue) parts.Add("VRAM " + Gb(s.VramUsedMb.Value) + (s.VramTotalMb.HasValue ? " of " + Gb(s.VramTotalMb.Value) : "") + " GB");
             return string.Join(" · ", parts);
+        }
+
+        /// <summary>
+        /// A check's length in the list and the report: its game time ("8 min"), the same number as its stats line. The
+        /// recorded time when the game time isn't known.
+        /// </summary>
+        public static string Minutes(GpuCheckInfo info)
+        {
+            if (info == null) return "";
+            if (info.GameSeconds.HasValue) return GameTime(info.GameSeconds.Value);
+            return Math.Max(1, Round(info.Duration.TotalMinutes)).ToString(Inv) + " min";
+        }
+
+        /// <summary>"45 s", "8 min".</summary>
+        static string GameTime(int seconds)
+        {
+            return seconds < 60 ? seconds.ToString(Inv) + " s" : Round(seconds / 60.0).ToString(Inv) + " min";
         }
 
         /// <summary>The card's maker from the header: its PCI vendor ID, else its name. 0 when unknown.</summary>

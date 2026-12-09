@@ -81,6 +81,11 @@ namespace IsItCooked
         public string Note = "";
         /// <summary>Kept until deleted by hand: never removed to make room.</summary>
         public bool Pinned;
+        /// <summary>
+        /// Seconds of game time: the samples that count. Null until known. Worked out again whenever the samples are read;
+        /// the header keeps it so the list of checks needn't read them (2.1.4 and older don't write it).
+        /// </summary>
+        public int? GameSeconds;
 
         // ---- not in the file ----
         /// <summary>The file it was read from; null before it's saved.</summary>
@@ -215,8 +220,8 @@ namespace IsItCooked
         }
     }
 
-    /// <summary>How a number or a verdict moved from the older check to the newer one.</summary>
-    public enum GpuChange { Same, Better, Worse, New, Gone }
+    /// <summary>How a number or a verdict moved from the older check to the newer one. Changed: a number that moved, neither better nor worse.</summary>
+    public enum GpuChange { Same, Better, Worse, New, Gone, Changed }
 
     /// <summary>One row of the compare table: "Hot spot", "104 °C", "88 °C", Better.</summary>
     public sealed class GpuStatChange
