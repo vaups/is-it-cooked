@@ -73,6 +73,12 @@ namespace IsItCooked
             return null;
         }
 
+        /// <summary>
+        /// Live dumps of a GPU that hung and was reset (TDR): these count as GPU crashes. Any other live dump is a warning:
+        /// Windows noticed a fault and carried on (0x193), often with nothing to see on screen.
+        /// </summary>
+        public static bool IsGpuHang(uint code) { return code == 0x141 || code == 0x117; }
+
         static readonly uint[] GpuCodes = { 0x113, 0x116, 0x117, 0x119, 0x141, 0x193, 0x1A8, 0x1B0, 0x1B8 };
         static readonly uint[] MemoryCodes = { 0x19, 0x1A, 0x4E, 0x50, 0xC2, 0x109, 0x12B, 0x139, 0x13A };
         static readonly uint[] StorageCodes = { 0x24, 0x7A, 0x7B, 0xEF, 0xF4, 0x154 };

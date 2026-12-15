@@ -41,6 +41,40 @@ namespace IsItCooked.Pages
                 AppState.Current.GpuChecksChanged += ShowGpuCheck;
                 ShowGpuCheck();
             }
+            if (category == HardwareSnapshot.Power)
+            {
+                WatchSwitch.Visibility = Visibility.Visible;
+                ShowWatching();
+                AppState.Current.ResultsChanged += ShowCuts;
+                ShowCuts();
+            }
+        }
+
+        bool settingWatch;
+
+        /// <summary>The switch follows the service: it's on from the start when it was left on.</summary>
+        void ShowWatching()
+        {
+            settingWatch = true;
+            WatchSwitch.IsChecked = Sensors.Watching;
+            settingWatch = false;
+        }
+
+        void Watch_Changed(object sender, RoutedEventArgs e)
+        {
+            if (settingWatch) return;
+            string said = Sensors.SetPowerWatch(WatchSwitch.IsChecked == true);
+            if (said.Length > 0) AppState.Current.Status = said;
+            ShowWatching();   // back off when it couldn't start
+        }
+
+        /// <summary>The hard resets in the time range, newest first; nothing when there are none.</summary>
+        void ShowCuts()
+        {
+            DateTime cutoff = AppState.Current.Cutoff;
+            var cuts = AppState.Current.PowerCuts.Where(c => c.Time >= cutoff).ToList();
+            CutsTable.ItemsSource = cuts;
+            CutsSection.Visibility = cuts.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         }
 
         /// <summary>
@@ -77,6 +111,7 @@ namespace IsItCooked.Pages
         void OnSensorsChanged(object sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(SensorService.Recording)) ShowRecording();
+            if (e.PropertyName == nameof(SensorService.Watching) && category == HardwareSnapshot.Power) ShowWatching();
         }
 
         void ShowRecording()

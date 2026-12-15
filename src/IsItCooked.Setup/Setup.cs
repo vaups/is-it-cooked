@@ -268,10 +268,11 @@ namespace IsItCooked.Setup
                 : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IsItCooked");
         }
 
-        /// <summary>Deletes the saved GPU checks, then the data folder if nothing else is in it.</summary>
+        /// <summary>Deletes the saved GPU checks and Power watch's files, then the data folder if nothing else is in it.</summary>
         static void RemoveData(string data)
         {
             try { Directory.Delete(Path.Combine(data, "GpuChecks"), true); } catch { }
+            try { Directory.Delete(Path.Combine(data, "PowerWatch"), true); } catch { }
             try { Directory.Delete(data, false); } catch { }
         }
     }

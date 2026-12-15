@@ -115,16 +115,47 @@ namespace IsItCooked
             return distinct.Count >= ManyStopCodes && distinct.Select(BugChecks.Cause).Distinct().Count() > 1;
         }
 
-        public static Finding HardResets(Finding f)
+        const string TryAnotherPsu = "Try another power supply.";
+
+        /// <summary>
+        /// Hard resets. <paramref name="kind"/> is what the power watch saw before the newest one it caught, and picks the
+        /// steps. Unknown: nothing was seen, so the first step turns the watch on, unless it runs already
+        /// (<paramref name="watching"/>).
+        /// </summary>
+        public static Finding HardResets(Finding f, PowerCutKind kind = PowerCutKind.Unknown, bool watching = false)
         {
-            return With(f, new[] { "Check the power cables at the wall, the power supply and the GPU.", "Undo any overclock or undervolt.", "Run the CPU and memory tests." },
-                CpuTest(), MemoryTest());
+            var power = FindingAction.Page("Power", PageIds.Hardware + "/power");
+            switch (kind)
+            {
+                case PowerCutKind.UnderLoad:
+                case PowerCutKind.RailDropped:
+                    return With(f, new[] { "Push the GPU and CPU power plugs fully in, at both ends.",
+                        "Set the GPU power limit to 70%. No more resets points at the power supply or a cable.", TryAnotherPsu }, power);
+                case PowerCutKind.Overheated:
+                    return With(f, new[] { "Check that the cooler's pump and fans run.", "Clean the dust out.", "Renew the thermal paste." },
+                        FindingAction.Page("Fans", PageIds.Hardware + "/fans"));
+                case PowerCutKind.Idle:
+                    return With(f, new[] { "Plug the PC straight into the wall: no power strip.", "Update the BIOS.", TryAnotherPsu }, power, BiosAndDrivers());
+                case PowerCutKind.Froze:
+                    return With(f, new[] { "Undo any overclock or undervolt.", "Run the CPU and memory tests.", "Update the BIOS and chipset driver." },
+                        CpuTest(), MemoryTest(), BiosAndDrivers());
+            }
+            return With(f, new[] { watching ? null : "Turn on Power watch and keep the app open: the next reset leaves its last readings.",
+                    "Check the power cables at the wall, the power supply and the GPU.", "Undo any overclock or undervolt.", "Run the CPU and memory tests." },
+                watching ? null : FindingAction.Page("Power watch", PageIds.Hardware + "/power"), CpuTest(), MemoryTest());
         }
 
         public static Finding GpuCrashes(Finding f, string gpuVendor)
         {
             return With(f, new[] { "Remove the GPU driver with DDU, then install the latest.", "Undo any GPU overclock or undervolt.", "Push the GPU power cables fully in.", "Run the memory test." },
                 Link(LinkTable.GpuDriver(gpuVendor)), Link(LinkTable.Ddu), MemoryTest());
+        }
+
+        /// <summary>Many 0x193 live dumps and no GPU crash: the driver and the firmware, nothing about cables or RAM.</summary>
+        public static Finding GpuLiveDumps(Finding f, string gpuVendor)
+        {
+            return With(f, new[] { "Remove the GPU driver with DDU, then install the latest.", "Update the BIOS and chipset driver." },
+                Link(LinkTable.GpuDriver(gpuVendor)), Link(LinkTable.Ddu), BiosAndDrivers());
         }
 
         public static Finding HardwareErrors(Finding f, bool ramAtStock = false)

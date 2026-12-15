@@ -140,6 +140,85 @@ namespace IsItCooked.Tests
             StringAssert.EndsWith(One(Run(x), "Crashes", "3 hard resets").Detail, Now.AddDays(-7).ToString("yyyy-MM-dd HH:mm") + ".");
         }
 
+        static PowerCut Cut(int daysAgo, PowerCutKind kind, string before)
+        {
+            var t = Now.AddDays(-daysAgo);
+            return new PowerCut { Time = t, Kind = kind, Before = before, Last = new PowerSample { Time = t.AddMinutes(-35) } };
+        }
+
+        [TestMethod]
+        public void AHardResetNobodyWatchedAsksForPowerWatch()
+        {
+            var x = Healthy();
+            x.Events.Add(HardReset(5));
+            var f = One(Run(x), "Crashes", "1 hard reset");
+            StringAssert.StartsWith(f.Steps[0], "Turn on Power watch");
+            Assert.AreEqual(4, f.Steps.Count);
+            Assert.AreEqual("hardware/power", f.Actions.Single(a => a.Label == "Power watch").Target);
+            Assert.IsFalse(f.Detail.Contains("Last readings"));
+
+            x.PowerWatchOn = true;
+            f = One(Run(x), "Crashes", "1 hard reset");
+            StringAssert.StartsWith(f.Steps[0], "Check the power cables", "it's on already: nothing to turn on");
+            Assert.IsFalse(f.Actions.Any(a => a.Label == "Power watch"));
+
+            // Power watch was off for this one: its row says so, and the finding has nothing to go on.
+            x.PowerWatchOn = false;
+            x.PowerCuts = new List<PowerCut> { new PowerCut { Time = Now.AddDays(-5), Before = PowerWatch.OffNote } };
+            StringAssert.StartsWith(One(Run(x), "Crashes", "1 hard reset").Steps[0], "Turn on Power watch");
+        }
+
+        [TestMethod]
+        public void AWatchedHardResetSaysWhatThePcWasDoing()
+        {
+            var x = Healthy();
+            x.Events.Add(HardReset(5)); x.Events.Add(HardReset(9));
+            x.PowerCuts = new List<PowerCut>
+            {
+                Cut(9, PowerCutKind.Idle, "CPU + GPU 55 W · CPU 4% 42 °C · GPU 3% 38 °C"),
+                Cut(5, PowerCutKind.UnderLoad, "CPU + GPU 405 W · CPU 35% 78 °C · GPU 98% 71 °C"),
+            };
+            var f = One(Run(x), "Crashes", "2 hard resets");
+            StringAssert.EndsWith(f.Detail, " Last readings " + Now.AddDays(-5).AddMinutes(-35).ToString("yyyy-MM-dd HH:mm") +
+                                            ": under load, CPU + GPU 405 W · CPU 35% 78 °C · GPU 98% 71 °C.", "the newest one that was watched");
+            StringAssert.StartsWith(f.Steps[0], "Push the GPU and CPU power plugs");
+            StringAssert.Contains(f.Steps[2], "another power supply");
+            Assert.AreEqual("hardware/power", f.Actions.Single().Target);
+
+            x.PowerCuts[1].Kind = PowerCutKind.RailDropped;
+            StringAssert.Contains(One(Run(x), "Crashes", "2 hard resets").Detail, ": +12V dropped, ");
+            StringAssert.StartsWith(One(Run(x), "Crashes", "2 hard resets").Steps[0], "Push the GPU and CPU power plugs");
+
+            x.PowerCuts[1].Kind = PowerCutKind.Overheated;
+            f = One(Run(x), "Crashes", "2 hard resets");
+            StringAssert.StartsWith(f.Steps[0], "Check that the cooler");
+            Assert.AreEqual("hardware/fans", f.Actions.Single().Target);
+
+            x.PowerCuts.RemoveAt(1);
+            f = One(Run(x), "Crashes", "2 hard resets");
+            StringAssert.Contains(f.Detail, ": at idle, CPU + GPU 55 W");
+            StringAssert.StartsWith(f.Steps[0], "Plug the PC straight into the wall");
+
+            // Outside the time range, the readings are about a reset the finding doesn't count.
+            x.Since = Now.AddDays(-7);
+            f = One(Run(x), "Crashes", "1 hard reset");
+            Assert.IsFalse(f.Detail.Contains("Last readings"));
+            StringAssert.StartsWith(f.Steps[0], "Turn on Power watch");
+        }
+
+        [TestMethod]
+        public void HardResetsWithThePowerButtonAreFreezesNotPower()
+        {
+            var x = Healthy();
+            x.Events.Add(HardReset(5, PowerWatch.ButtonSummary + " (system was likely frozen)"));
+            var f = One(Run(x), "Crashes", "1 hard reset");
+            StringAssert.StartsWith(f.Steps[0], "Undo any overclock");
+            Assert.IsFalse(f.Steps.Any(s => s.Contains("Power watch") || s.Contains("power supply")));
+
+            x.Events.Add(HardReset(6));   // one of them without the button: power is back on the table
+            StringAssert.StartsWith(One(Run(x), "Crashes", "2 hard resets").Steps[0], "Turn on Power watch");
+        }
+
         [TestMethod]
         public void GpuErrorsAndBlackScreensAreCounted()
         {
@@ -160,6 +239,27 @@ namespace IsItCooked.Tests
             var x = Healthy();
             x.Events.Add(Ev("GPU live dump", 12, 0x141, 1));
             Assert.IsFalse(Run(x).Any(f => f.Area == "GPU"));
+        }
+
+        [TestMethod]
+        public void LiveDumpsAreAWarningNotGpuCrashes()
+        {
+            var x = Healthy();
+            x.Events.Add(Ev("GPU live dump", 2, 0x193, 1)); x.Events.Add(Ev("GPU live dump", 9, 0x193, 1));
+            Assert.IsFalse(Run(x).Any(f => f.Area == "GPU"), "one or two are normal");
+
+            x.Events.Add(Ev("GPU live dump", 20, 0x193, 1));
+            var g = One(Run(x), "GPU", "3 GPU live dumps");
+            Assert.AreEqual(2, g.Level);
+            StringAssert.EndsWith(g.Detail, "Last: " + Now.AddDays(-2).ToString("yyyy-MM-dd") + ".");
+            StringAssert.Contains(g.Steps[0], "DDU");
+            Assert.IsFalse(g.Steps.Any(s => s.Contains("cable") || s.Contains("memory")), "the driver and the BIOS only");
+
+            x.Events.Add(Ev("GPU", 30));
+            g = One(Run(x), "GPU", "1 GPU crash");
+            StringAssert.EndsWith(g.Detail, " 3 live dumps too. Last: " + Now.AddDays(-30).ToString("yyyy-MM-dd") + ".");
+            x.Events.Add(Ev("GPU live dump", 31, 0x1B8, 1));
+            StringAssert.Contains(One(Run(x), "GPU", "1 GPU crash").Detail, " 1 black screen and 3 live dumps too.");
         }
 
         [TestMethod]

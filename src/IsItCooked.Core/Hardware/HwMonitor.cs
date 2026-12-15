@@ -16,11 +16,14 @@ namespace IsItCooked
         public string Unit = "";
         public double? Value, Min, Max;
         /// <summary>
-        /// Only for the CSV recording, as a number: the sensor table shows the same thing as text in another row
-        /// ("PCIe lanes" 16 is in "PCIe link" Gen4 x16).
+        /// Only for the CSV recording: left out of the sensor table, the graphs and the report. Either the table shows the
+        /// same thing as text in another row ("PCIe lanes" 16 is in "PCIe link" Gen4 x16), or the channel reads nothing
+        /// real (<see cref="HwMonitor.HideUnreadable"/>).
         /// </summary>
         public bool RecordOnly;
-        public string Key { get { return Category + "|" + Device + "|" + Type + "|" + Name; } }
+        /// <summary>From the motherboard's own sensor chips (Super I/O, embedded controller): some of their inputs have nothing wired to them.</summary>
+        public bool Board;
+        public string Key{ get { return Category + "|" + Device + "|" + Type + "|" + Name; } }
 
         public string Fmt(double? v)
         {
@@ -51,6 +54,7 @@ namespace IsItCooked
         object computer;                  // LibreHardwareMonitor.Hardware.Computer, kept as object so a missing DLL can't break startup
         SensorHub fallback;
         readonly Dictionary<string, double[]> minmax = new Dictionary<string, double[]>();
+        readonly HashSet<string> spun = new HashSet<string>();   // fans that have turned since the app started
 
         public HwMonitor()
         {
@@ -84,6 +88,7 @@ namespace IsItCooked
                 if (use) list.Add(FromRow(cat, r, isHw));
             }
             AddNvmlLink(list);
+            HideUnreadable(list, spun);
 
             lock (minmax) foreach (var r in list)
             {
@@ -146,6 +151,45 @@ namespace IsItCooked
                     r.Add(number("Flag", "Limited by: " + reason.Value, (s.Reasons.Value & reason.Key) != 0 ? 1 : 0));
             }
             return r;
+        }
+
+        /// <summary>No part of a PC is colder or hotter than this: an empty thermistor header reads -62 or 127 °C.</summary>
+        internal const double ColdestReal = 0, HottestReal = 125;
+
+        /// <summary>A board temperature the sensor library has no name for.</summary>
+        static readonly System.Text.RegularExpressions.Regex Unnamed = new System.Text.RegularExpressions.Regex(@"^Temperature #\d+$");
+
+        /// <summary>
+        /// Marks the channels that read nothing real as <see cref="Reading.RecordOnly"/>: the sensor table, the graphs and
+        /// the report leave them out, and the CSV recording keeps its columns.
+        /// 1. A temperature below <see cref="ColdestReal"/> or from <see cref="HottestReal"/> up. Limits ("Critical
+        ///    Temperature") are settings, not readings, and stay.
+        /// 2. A fan header on the board that hasn't turned since the app started: nothing is plugged in, or the library
+        ///    can't read the chip. <paramref name="spun"/> remembers the ones that have, so a fan that stops later stays.
+        ///    Graphics cards and power supplies report their own fans, and those do stand still: they stay too.
+        /// 3. The board's unnamed temperatures ("Temperature #5": often an input nothing is wired to), when it has named ones.
+        /// </summary>
+        internal static void HideUnreadable(List<Reading> list, HashSet<string> spun)
+        {
+            foreach (var r in list)
+            {
+                if (r.RecordOnly || !r.Value.HasValue) continue;
+                double v = r.Value.Value;
+                string name = r.Name ?? "";
+                if (r.Type == "Temperature")
+                {
+                    bool limit = name.Contains("Limit") || name.Contains("Warning") || name.Contains("Critical");
+                    if (!limit && (v < ColdestReal || v >= HottestReal)) r.RecordOnly = true;
+                }
+                else if (r.Board && r.Type == "Fan")
+                {
+                    if (v > 0) spun.Add(r.Key);
+                    else if (!spun.Contains(r.Key)) r.RecordOnly = true;
+                }
+            }
+            var board = list.Where(r => r.Board && r.Type == "Temperature" && !r.RecordOnly && r.Value.HasValue).ToList();
+            if (board.Any(r => !Unnamed.IsMatch(r.Name ?? "")))
+                foreach (var r in board.Where(r => Unnamed.IsMatch(r.Name ?? ""))) r.RecordOnly = true;
         }
 
         /// <summary>

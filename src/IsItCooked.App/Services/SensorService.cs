@@ -7,9 +7,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace IsItCooked.Services
 {
     /// <summary>
-    /// Reads every sensor once a second on its own thread, while a page that shows them is open, the CSV recording is on or
-    /// a GPU check records. Each reading becomes a <see cref="HardwareSnapshot"/> on that thread; the window gets it through
-    /// <see cref="Updated"/>.
+    /// Reads every sensor once a second on its own thread, while a page that shows them is open, the CSV recording is on,
+    /// a GPU check records or Power watch is on. Each reading becomes a <see cref="HardwareSnapshot"/> on that thread; the
+    /// window gets it through <see cref="Updated"/>.
     /// </summary>
     public sealed class SensorService : ObservableObject
     {
@@ -17,6 +17,7 @@ namespace IsItCooked.Services
         volatile bool stop, wanted;
         volatile SensorCsv csv;
         volatile GpuCheckRecorder check;
+        volatile PowerWatchLog watch;
         bool checkStarting;
         readonly object checkGate = new object();
         readonly List<int[]> cores = Native.PhysicalCores();
@@ -42,10 +43,36 @@ namespace IsItCooked.Services
         bool recording;
         public bool Recording { get { return recording; } private set { SetProperty(ref recording, value); } }
 
+        bool watching;
+        /// <summary>Power watch is on (Hardware > Power): a few readings go to disk each second (see <see cref="PowerWatch"/>).</summary>
+        public bool Watching { get { return watching; } private set { SetProperty(ref watching, value); } }
+
         public void Start()
         {
+            // Files left from earlier are watches that were cut off: they stay, the oldest go.
+            PowerWatchStore.Tidy();
+            if (AppSettings.PowerWatch) SetPowerWatch(true);
             var t = new Thread(Loop) { IsBackground = true, Name = "Sensors" };
             t.Start();
+        }
+
+        /// <summary>Turns Power watch on or off and remembers it for the next start. Returns the line for the status bar, or "".</summary>
+        public string SetPowerWatch(bool on)
+        {
+            AppSettings.PowerWatch = on;
+            var p = watch;
+            if (!on)
+            {
+                watch = null;
+                if (p != null) p.Dispose();
+                Watching = false;
+                return "";
+            }
+            if (p != null) return "";
+            try { watch = new PowerWatchLog(PowerWatchStore.NewPath(DateTime.Now)); }
+            catch (Exception ex) { Watching = false; return "Power watch couldn't start: " + ex.Message; }
+            Watching = true;
+            return "";
         }
 
         void Loop()
@@ -58,7 +85,8 @@ namespace IsItCooked.Services
             {
                 var w = csv;
                 var c = check;
-                if (wanted || w != null || c != null)
+                var p = watch;
+                if (wanted || w != null || c != null || p != null)
                 {
                     List<Reading> list;
                     try { list = monitor.Update(); }
@@ -71,6 +99,7 @@ namespace IsItCooked.Services
                     var snap = HardwareSnapshot.From(list, cores);
                     History.Add(list);
                     if (w != null) w.Write(list, DateTime.Now);
+                    if (p != null) p.Write(PowerSample.From(snap, DateTime.Now));
                     if (c != null) Record(c, list, snap);
                     Latest = snap;
                     GameTemps.Add(snap, DateTime.Now);
@@ -175,6 +204,10 @@ namespace IsItCooked.Services
             var w = csv;
             csv = null;
             if (w != null) w.Dispose();
+            // The app closing is no power cut: the watch's file goes. The setting stays, so it starts again next time.
+            var p = watch;
+            watch = null;
+            if (p != null) p.Dispose();
             // A check still recording when the window closes is kept, if it's long enough.
             var c = check;
             if (c != null) { c.Stop(DateTime.Now); Finish(c); }

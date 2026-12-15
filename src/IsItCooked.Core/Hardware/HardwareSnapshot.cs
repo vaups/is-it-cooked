@@ -43,7 +43,7 @@ namespace IsItCooked
             { Gpu, new[] { "Temperature", "Hot spot", "Power", "Load", "VRAM used" } },
             { Memory, new[] { "RAM used", "RAM free", "RAM load", "Committed" } },
             { Storage, new[] { "Hottest drive", "Life left", "Total written" } },
-            { Power, new[] { "CPU package", "Graphics card", "CPU + GPU", "+12V rail" } },
+            { Power, new[] { "CPU package", "Graphics card", "CPU + GPU", "+12V rail", "+5V rail", "+3.3V rail" } },
             { Fans, new[] { "Fans spinning", "Fastest fan", "GPU fan" } }
         };
 
@@ -57,6 +57,16 @@ namespace IsItCooked
         public Dictionary<string, Reading> DefaultGraph { get; } = new Dictionary<string, Reading>();
         public CardState Temperatures { get; private set; }
         public List<CoreRow> Cores { get; private set; } = new List<CoreRow>();
+        /// <summary>The readings behind the tiles that the power watch keeps each second. Null: no such sensor.</summary>
+        public Reading CpuTemperature { get; private set; }
+        public Reading CpuPower { get; private set; }
+        public Reading CpuLoad { get; private set; }
+        public Reading GpuTemperature { get; private set; }
+        public Reading GpuPower { get; private set; }
+        public Reading GpuLoad { get; private set; }
+        public Reading Rail12 { get; private set; }
+        public Reading Rail5 { get; private set; }
+        public Reading Rail33 { get; private set; }
 
         public static HardwareSnapshot From(List<Reading> list, IList<int[]> physicalCores)
         {
@@ -97,6 +107,38 @@ namespace IsItCooked
             return new TileState { Label = label, Value = r.Fmt(r.Value), Sub = "min " + r.Fmt(r.Min) + "   max " + r.Fmt(r.Max), Tone = tone };
         }
 
+        /// <summary>A rail may be this far off its name (the ATX limit) before its tile turns red.</summary>
+        public const double RailTolerance = 0.05;
+        /// <summary>
+        /// A reading further off than this isn't the rail: the PC would have switched off long before. The sensor chip
+        /// isn't scaled for this board.
+        /// </summary>
+        public const double RailPlausible = 0.2;
+
+        /// <summary>"+12V", "+5V" or "+3.3V" by name. The standby rails ("+5VSB", "+3V Standby") are something else.</summary>
+        internal static bool IsRail(string name, double volts)
+        {
+            string n = (name ?? "").Replace(" ", "");
+            if (n.IndexOf("Standby", StringComparison.OrdinalIgnoreCase) >= 0 || n.EndsWith("SB", StringComparison.OrdinalIgnoreCase)) return false;
+            string v = volts.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "V";
+            return n.StartsWith("+" + v, StringComparison.OrdinalIgnoreCase) || n.StartsWith(v, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// A power supply rail as the motherboard measures it (or the power supply itself, if it has a data cable), or null.
+        /// Most boards have +12V; many leave +5V out; a power supply without a data cable reports nothing at all.
+        /// </summary>
+        public static Reading Rail(IEnumerable<Reading> list, double volts)
+        {
+            return list.FirstOrDefault(r => r.Category == Power && r.Type == "Voltage" && !r.RecordOnly && r.Value.HasValue && IsRail(r.Name, volts)
+                && Math.Abs(r.Value.Value - volts) <= volts * RailPlausible);
+        }
+
+        static TileState RailTile(string label, Reading r, double volts)
+        {
+            return Tile(label, r, r == null ? Tone.Muted : Math.Abs(r.Value.Value - volts) > volts * RailTolerance ? Tone.Bad : Tone.Good);
+        }
+
         /// <summary>"29°": whole degrees, for the Overview card.</summary>
         static string Degrees(Reading r) { return Math.Round(r.Value.Value).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "°"; }
 
@@ -118,6 +160,9 @@ namespace IsItCooked
             var gpuT = Pick(gpu, Gpu, "Temperature", "GPU Core", "Temperature");
             var gpuP = Pick(gpu, Gpu, "Power", "GPU Package", "Power", "GPU power");
             var hot = Pick(gpu, Gpu, "Temperature", "Hot Spot");
+            var gpuLoad = Pick(gpu, Gpu, "Load", "GPU Core", "GPU load");
+            CpuTemperature = cpuT; CpuPower = cpuP; CpuLoad = cpuLoad; GpuTemperature = gpuT; GpuPower = gpuP; GpuLoad = gpuLoad;
+            Rail12 = Rail(list, 12); Rail5 = Rail(list, 5); Rail33 = Rail(list, 3.3);
 
             Tiles[Cpu] = new List<TileState>
             {
@@ -133,10 +178,10 @@ namespace IsItCooked
                 Tile("Temperature", gpuT, Threshold(gpuT, 80, 88)),
                 Tile("Hot spot", hot, Threshold(hot, 95, 105)),
                 Tile("Power", gpuP, Tone.Normal),
-                Tile("Load", Pick(gpu, Gpu, "Load", "GPU Core", "GPU load"), Tone.Normal),
+                Tile("Load", gpuLoad, Tone.Normal),
                 Tile("VRAM used", Pick(gpu, Gpu, null, "GPU Memory Used", "VRAM used"), Tone.Normal)
             };
-            DefaultGraph[Gpu] = gpuT ?? Pick(gpu, Gpu, "Load", "GPU Core", "GPU load");
+            DefaultGraph[Gpu] = gpuT ?? gpuLoad;
 
             var ramLoad = list.FirstOrDefault(r => r.Category == Memory && r.Device == "Total Memory" && r.Type == "Load");
             Tiles[Memory] = new List<TileState>
@@ -148,7 +193,7 @@ namespace IsItCooked
             };
             DefaultGraph[Memory] = ramLoad;
 
-            var driveTemps = list.Where(r => r.Category == Storage && r.Type == "Temperature" && r.Name == "Temperature" && r.Value > 0).OrderByDescending(r => r.Value).ToList();
+            var driveTemps = list.Where(r => r.Category == Storage && !r.RecordOnly && r.Type == "Temperature" && r.Name == "Temperature" && r.Value > 0).OrderByDescending(r => r.Value).ToList();
             var hottest = driveTemps.FirstOrDefault();
             var life = list.Where(r => r.Category == Storage && r.Name == "Life" && r.Value.HasValue).OrderBy(r => r.Value).FirstOrDefault();
             var written = list.Where(r => r.Category == Storage && r.Name == "Data Written" && r.Value.HasValue).ToList();
@@ -161,7 +206,6 @@ namespace IsItCooked
             };
             DefaultGraph[Storage] = hottest;
 
-            var v12 = list.FirstOrDefault(r => r.Category == Power && r.Type == "Voltage" && (r.Name.Contains("12V") || r.Name.Contains("+12")) && r.Value > 0);
             Tiles[Power] = new List<TileState>
             {
                 Tile("CPU package", cpuP, Tone.Normal),
@@ -170,11 +214,13 @@ namespace IsItCooked
                     ? Text("CPU + GPU", ((cpuP != null ? cpuP.Value.Value : 0) + (gpuP != null ? gpuP.Value.Value : 0)).ToString("0") + " W",
                         cpuP == null ? "GPU only" : "", Tone.Normal)
                     : Tile("CPU + GPU", null, Tone.Muted),
-                Tile("+12V rail", v12, v12 == null ? Tone.Muted : v12.Value < 11.4 || v12.Value > 12.6 ? Tone.Bad : Tone.Good)
+                RailTile("+12V rail", Rail12, 12),
+                RailTile("+5V rail", Rail5, 5),
+                RailTile("+3.3V rail", Rail33, 3.3)
             };
             DefaultGraph[Power] = cpuP ?? gpuP;
 
-            var fans = list.Where(r => r.Category == Fans && r.Type == "Fan").ToList();
+            var fans = list.Where(r => r.Category == Fans && r.Type == "Fan" && !r.RecordOnly).ToList();
             var fastest = fans.OrderByDescending(f => f.Value ?? 0).FirstOrDefault();
             var gpuFan = list.FirstOrDefault(r => r.Category == Fans && r.Type == "Control" && r.Device == MainGpu);
             Tiles[Fans] = new List<TileState>
@@ -199,7 +245,7 @@ namespace IsItCooked
 
         List<CoreRow> BuildCores(IList<int[]> cores)
         {
-            var cpu = Readings.Where(r => r.Category == Cpu).ToList();
+            var cpu = Readings.Where(r => r.Category == Cpu && !r.RecordOnly).ToList();
             Func<string, int, Reading> lhm = (type, n) => cpu.FirstOrDefault(r => r.Type == type && Regex.IsMatch(r.Name, @"(^|\s)Core #" + n + @"(\s|$|\()") && !r.Name.Contains("Effective") && r.Value > 0);
             Func<Reading, string> fmt = r => r != null ? r.Fmt(r.Value) : "-";
             var rows = new List<CoreRow>();

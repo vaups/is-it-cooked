@@ -56,6 +56,30 @@ namespace IsItCooked
             return list.OrderByDescending(e => e.Time).ToList();
         }
 
+        /// <summary>
+        /// Whether Windows wrote anything to its System or Application log between two times. A PC that lost power
+        /// writes nothing until it starts again; one that runs usually does within the hour, but can be quiet for longer.
+        /// A log that can't be read counts as nothing written.
+        /// </summary>
+        public static bool AnyBetween(DateTime from, DateTime to)
+        {
+            const string utc = "yyyy-MM-ddTHH:mm:ss.fffZ";
+            var inv = CultureInfo.InvariantCulture;
+            string xpath = "*[System[TimeCreated[@SystemTime>='" + from.ToUniversalTime().ToString(utc, inv) + "' and @SystemTime<='" +
+                           to.ToUniversalTime().ToString(utc, inv) + "']]]";
+            foreach (var log in new[] { "System", "Application" })
+            {
+                try
+                {
+                    using (var reader = new EventLogReader(new EventLogQuery(log, PathType.LogName, xpath)))
+                    using (var r = reader.ReadEvent())
+                        if (r != null) return true;
+                }
+                catch { }
+            }
+            return false;
+        }
+
         /// <summary>When the log's first entry was written: logs are read oldest first, so one read is enough.</summary>
         static DateTime? Oldest(string log)
         {
@@ -139,7 +163,7 @@ namespace IsItCooked
                 string btn; d.TryGetValue("PowerButtonTimestamp", out btn);
                 e.Category = "Shutdown"; e.Severity = 2;
                 if (bc != 0) e.Summary = string.Format("Rebooted after a blue screen (0x{0:X} {1})", bc, BugChecks.Name(bc));
-                else if (!string.IsNullOrEmpty(btn) && btn != "0") e.Summary = "Hard power-off with the power button (system was likely frozen)";
+                else if (!string.IsNullOrEmpty(btn) && btn != "0") e.Summary = PowerWatch.ButtonSummary + " (system was likely frozen)";
                 else e.Summary = "Lost power / hard reset with no crash dump (hang, power cut, PSU, or reset button)";
             }
             else if (p == "EventLog") { e.Category = "Shutdown"; e.Severity = 1; e.Summary = FirstLine(msg); }
@@ -237,7 +261,7 @@ namespace IsItCooked
                         {
                             Time = t, Source = "WER " + type, Id = (int)c,
                             Category = bsod ? "BSOD" : "GPU live dump",
-                            Severity = bsod ? 2 : (c == 0x141 || c == 0x117 || c == 0x193 ? 2 : 1),
+                            Severity = bsod || BugChecks.IsGpuHang(c) ? 2 : 1,
                             Summary = (bsod ? "Blue screen" : "Live kernel event") + string.Format(" 0x{0:X} {1}", c, BugChecks.Name(c)),
                             Detail = (BugChecks.Hint(c) ?? "") + Environment.NewLine + "Parameters: " + string.Join(", ", ps.ToArray()) + Environment.NewLine + "Report: " + dir
                         });

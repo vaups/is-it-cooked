@@ -104,6 +104,9 @@ namespace IsItCooked
                 RunningDrivers = Wmi("SELECT Name FROM Win32_SystemDriver WHERE State='Running'").Select(o => o["Name"].ToString()).ToList(),
                 Gpu = GpuQuickChecks.Read()
             };
+            // The running watch's own file is in there too: it ends now, after every restart, so it matches none.
+            try { x.PowerCuts = PowerWatch.Cuts(ev, PowerWatchStore.Tails(), EventScanner.AnyBetween); }
+            catch { }
             try { x.LiveKernelReportBytes = new DirectoryInfo(@"C:\Windows\LiveKernelReports").EnumerateFiles("*", SearchOption.AllDirectories).Sum(i => i.Length); }
             catch { }
             try { var hib = new FileInfo(@"C:\hiberfil.sys"); if (hib.Exists) x.HiberfilBytes = hib.Length; }

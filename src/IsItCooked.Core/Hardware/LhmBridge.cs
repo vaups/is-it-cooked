@@ -33,10 +33,11 @@ namespace IsItCooked
             try { h.Update(); } catch { return; }
             var t = parent != null ? parent.HardwareType : h.HardwareType;
             string device = HwMonitor.CleanName(h.Name);
+            bool board = t == HardwareType.Motherboard || t == HardwareType.SuperIO || t == HardwareType.EmbeddedController;
             foreach (var s in h.Sensors)
             {
                 if (s.Name.StartsWith("D3D") || s.Name.Contains("Fullscreen FPS")) continue;
-                var r = new Reading { Device = device, Type = s.SensorType.ToString(), Name = s.Name, Unit = Unit(s.SensorType) };
+                var r = new Reading { Device = device, Type = s.SensorType.ToString(), Name = s.Name, Unit = Unit(s.SensorType), Board = board };
                 if (s.Value.HasValue) r.Value = s.Value.Value;
                 if (s.SensorType == SensorType.Data)
                 {

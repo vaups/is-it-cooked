@@ -33,11 +33,12 @@ The command-line switches `--update-check`, `--update-download` and `--get-pawni
 
 | What | Where | When |
 |---|---|---|
-| Settings: `Theme`, `TimeRange`, `CheckForUpdates` | `HKEY_CURRENT_USER\Software\IsItCooked` | When you pick a theme or a time range, or switch **Check at startup** |
+| Settings: `Theme`, `TimeRange`, `CheckForUpdates`, `PowerWatch` | `HKEY_CURRENT_USER\Software\IsItCooked` | When you pick a theme or a time range, or switch **Check at startup** or **Power watch** |
 | Each GPU driver and BIOS version it has seen, with the date | `HKEY_CURRENT_USER\Software\IsItCooked\Seen` | During a scan, when it first sees one. This is how it can date a BIOS update. |
 | Reports | Where you choose (Documents by default), `IsItCooked-report-<date>-<time>.txt` | When you click **Save report** |
 | Sensor recordings | Documents, `IsItCooked-sensors-<date>-<time>.csv` | While **Record** is on |
 | GPU checks: one sensor reading a second and whether the game was in front, the GPU's name, driver and BIOS version, the game's exe name (`cs2.exe`) and your note | `%LOCALAPPDATA%\IsItCooked\GpuChecks`, one CSV file per check. The newest 50 are kept, plus any you pin. | When a GPU check stops (Stability tests > GPU, or `--gpu-check`), and when you pin, note or delete one |
+| Power watch: one line a second with the time, CPU and GPU power, load and temperature, and the +12V, +5V and +3.3V rails. Nothing that names you or the PC. | `%LOCALAPPDATA%\IsItCooked\PowerWatch`, one file per start, about 1 MB at most. Deleted when you switch it off or close the app; a file is only left behind when the PC or the app was cut off. The newest 20 are kept. | While **Power watch** is on (Hardware > Power) |
 | An exported GPU check | Documents, `IsItCooked-gpu-check-<date>-<time>.csv` | When you click **Export** |
 | Drive test data | `IsItCooked_disktest.tmp` at the root of the tested drive (`%TEMP%` for the Windows drive) | During a drive test; deleted when it ends |
 | PawnIO installer | `%TEMP%\IsItCooked\PawnIO_setup.exe` | When you ask for the driver; deleted if the signature check fails |

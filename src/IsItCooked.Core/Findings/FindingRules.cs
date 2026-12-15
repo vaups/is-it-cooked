@@ -32,6 +32,10 @@ namespace IsItCooked
         public bool RamAtStock;
         /// <summary>The GPU quick checks' readings (screens, PCIe link, power); null skips those checks.</summary>
         public GpuQuickInputs Gpu;
+        /// <summary>The hard resets with what the power watch saw last (see <see cref="PowerWatch.Cuts"/>); null or empty: nothing was watched.</summary>
+        public List<PowerCut> PowerCuts;
+        /// <summary>The power watch is running: no need to say "turn it on".</summary>
+        public bool PowerWatchOn;
         /// <summary>Only events and crash dumps from here on count. Null: the last 180 days.</summary>
         public DateTime? Since;
 
@@ -86,24 +90,42 @@ namespace IsItCooked
             }
             else f.Add(new Finding(0, "Crashes", "No blue screens", ""));
 
-            var hard = ev.Where(e => e.Source == "Microsoft-Windows-Kernel-Power" && !(e.Summary ?? "").StartsWith("Rebooted after")).ToList();
+            var hard = ev.Where(PowerWatch.IsHardReset).ToList();
             if (hard.Count > 0)
             {
                 // Windows logs the reset when it starts again, so GPU errors just before that are the PC freezing on them.
                 int afterGpu = hard.Count(h => ev.Any(e => (e.Category == "GPU" || e.Category == "GPU live dump") && e.Time <= h.Time && e.Time >= h.Time - GpuBeforeReset));
-                f.Add(Advice.HardResets(new Finding(hard.Count > 1 ? 3 : 2, "Crashes", Dates.Count(hard.Count, "hard reset"),
+                // The newest one the power watch saw decides the steps: Windows itself knows nothing about a power cut.
+                var watched = (x.PowerCuts ?? new List<PowerCut>()).Where(c => c.Time >= since && c.Last != null).OrderByDescending(c => c.Time).FirstOrDefault();
+                bool frozen = hard.All(h => (h.Summary ?? "").StartsWith(PowerWatch.ButtonSummary));
+                f.Add(Advice.HardResets(new Finding(hard.Count > 1 ? 3 : 2, "Crashes", Dates.Count(hard.Count, HardReset),
                     "Restarts without a crash dump: a frozen PC that was switched off, a power cut, or the power supply tripping. " +
                     "Times: " + string.Join(", ", hard.Select(h => h.Time.ToString("yyyy-MM-dd HH:mm")).ToArray()) + "." +
-                    (afterGpu > 0 ? " " + afterGpu + " right after GPU errors." : ""))));
+                    (afterGpu > 0 ? " " + afterGpu + " right after GPU errors." : "") +
+                    (watched != null ? " Last readings " + watched.Last.Time.ToString("yyyy-MM-dd HH:mm") + ": " +
+                                       (watched.What.Length > 0 ? watched.What.Substring(0, 1).ToLowerInvariant() + watched.What.Substring(1) + ", " : "") + watched.Before + "." : "")),
+                    watched != null ? watched.Kind : frozen ? PowerCutKind.Froze : PowerCutKind.Unknown, watched != null || x.PowerWatchOn));
             }
 
             var gpu = ev.Where(e => (e.Category == "GPU" || (e.Category == "GPU live dump" && e.Severity >= 2))).ToList();
             var black = ev.Count(e => e.Category == "GPU live dump" && (e.Id == 0x1B8 || e.Id == 0x1A8));
+            // 0x193: Windows caught a display driver fault and carried on. Not crashes: they are a note on the GPU crashes, or a
+            // warning of their own once there are enough to be a pattern.
+            var liveDumps = ev.Where(e => e.Category == "GPU live dump" && e.Id == 0x193).ToList();
             if (gpu.Count > 0 || black > 0)
+            {
+                var also = new List<string>();
+                if (gpu.Count > 0 && black > 0) also.Add(Dates.Count(black, "black screen"));
+                if (liveDumps.Count > 0) also.Add(Dates.Count(liveDumps.Count, "live dump"));
                 f.Add(Advice.GpuCrashes(new Finding(3, "GPU", gpu.Count > 0 ? Dates.Count(gpu.Count, "GPU crash", "GPU crashes") : Dates.Count(black, "black screen"),
                     "GPU hangs (TDR 0x141), driver errors and black screens point at the graphics path: the driver, GPU clocks or undervolt, " +
-                    "the 12V power cable, or unstable RAM." + (gpu.Count > 0 && black > 0 ? " " + Dates.Count(black, "black screen") + " too." : "") +
+                    "the 12V power cable, or unstable RAM." + (also.Count > 0 ? " " + string.Join(" and ", also.ToArray()) + " too." : "") +
                     (gpu.Count > 0 ? " Last: " + gpu.Max(e => e.Time).ToString("yyyy-MM-dd") + "." : "")), x.GpuVendor));
+            }
+            else if (liveDumps.Count >= ManyLiveDumps)
+                f.Add(Advice.GpuLiveDumps(new Finding(2, "GPU", Dates.Count(liveDumps.Count, "GPU live dump"),
+                    "Display driver faults Windows recovered from. Not crashes, but this many point at the GPU driver or the BIOS. " +
+                    "Last: " + liveDumps.Max(e => e.Time).ToString("yyyy-MM-dd") + "."), x.GpuVendor));
 
             int whea = ev.Count(e => e.Category == "Hardware");
             f.Add(whea > 0 ? Advice.HardwareErrors(new Finding(3, "Hardware", Dates.Count(whea, "hardware error"),
@@ -186,6 +208,12 @@ namespace IsItCooked
 
         /// <summary>A crash dump with the same stop code at the same place this many times is one bug, not chance.</summary>
         const int SameCrashRepeats = 3;
+
+        /// <summary>What the finding counts ("2 hard resets"): the Power tab finds it by this.</summary>
+        public const string HardReset = "hard reset";
+
+        /// <summary>One or two 0x193 live dumps in a range are normal on a healthy PC; from this many on they get a warning.</summary>
+        const int ManyLiveDumps = 3;
 
         /// <summary>A hard reset this soon after GPU errors: the PC froze on them.</summary>
         static readonly TimeSpan GpuBeforeReset = TimeSpan.FromMinutes(10);

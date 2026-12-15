@@ -72,6 +72,16 @@ namespace IsItCooked.Tests
         }
 
         [TestMethod]
+        public void OnlyGpuHangsCountAsGpuCrashes()
+        {
+            Assert.IsTrue(BugChecks.IsGpuHang(0x141));
+            Assert.IsTrue(BugChecks.IsGpuHang(0x117));
+            // 0x193: Windows caught a display driver fault and carried on. Fifteen of them once read as "16 GPU crashes".
+            foreach (uint code in new uint[] { 0x193, 0x1A8, 0x1B0, 0x1B8, 0x15E })
+                Assert.IsFalse(BugChecks.IsGpuHang(code), string.Format("0x{0:X}", code));
+        }
+
+        [TestMethod]
         public void BlackScreenCodesUsedByTheFindingsAreKnown()
         {
             Assert.AreEqual("VIDEO_MINIPORT_BLACK_SCREEN_LIVEDUMP", BugChecks.Name(0x1B8));

@@ -43,6 +43,27 @@ namespace IsItCooked.Tests
         }
 
         [TestMethod]
+        public void HardResetsInTheRangeAreListedWithTheirLastReadings()
+        {
+            var created = new DateTime(2026, 12, 15, 12, 0, 0);
+            var input = new ReportInput { Created = created, Range = TimeRange.OnDate(new DateTime(2026, 12, 1)) };
+            Assert.IsFalse(HealthReport.Build(input).Contains("HARD RESETS"), "none: no section");
+
+            input.PowerCuts = new List<PowerCut>
+            {
+                new PowerCut { Time = new DateTime(2026, 12, 14, 22, 31, 0), Kind = PowerCutKind.UnderLoad, Before = "CPU + GPU 405 W · CPU 35% 78 °C · GPU 98% 71 °C",
+                               Last = new PowerSample { Time = new DateTime(2026, 12, 14, 21, 56, 49) } },
+                new PowerCut { Time = new DateTime(2026, 12, 10, 8, 0, 0), Before = PowerWatch.OffNote },
+                new PowerCut { Time = new DateTime(2026, 11, 1, 8, 0, 0), Before = PowerWatch.OffNote },
+            };
+            string report = HealthReport.Build(input);
+            StringAssert.Contains(report, "HARD RESETS (restart time, then the power watch's last readings before it)" + Environment.NewLine +
+                "2026-12-14 22:31  Under load    2026-12-14 21:56:49  CPU + GPU 405 W · CPU 35% 78 °C · GPU 98% 71 °C" + Environment.NewLine +
+                "2026-12-10 08:00                Power watch off" + Environment.NewLine + Environment.NewLine);
+            Assert.IsFalse(report.Contains("2026-11-01 08:00"), "before the time range");
+        }
+
+        [TestMethod]
         public void TheSavedReportListsStepsAndLinksUnderEachFinding()
         {
             var report = HealthReport.Build(new ReportInput

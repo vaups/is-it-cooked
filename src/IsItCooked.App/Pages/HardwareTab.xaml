@@ -12,6 +12,11 @@
         <ui:Button x:Name="RecordButton" Content="Record" ToolTip="Save every reading to a CSV file, once a second" Icon="{ui:SymbolIcon Record24}" Margin="0,0,8,8" Click="Record_Click" />
         <ui:Button x:Name="DriverButton" Appearance="Primary" Content="Get more sensors..." Icon="{ui:SymbolIcon ArrowDownload24}"
                    Margin="0,0,8,8" Visibility="Collapsed" Click="Driver_Click" />
+        <!-- Power tab: a power supply has no sensor, so the last readings before a hard reset are the evidence. -->
+        <ui:ToggleSwitch x:Name="WatchSwitch" Content="Power watch" Margin="8,0,8,8" VerticalAlignment="Center" Visibility="Collapsed"
+                         ToolTip="Saves power, load and temperatures every second while the app is open. After a hard reset, the last ones show here."
+                         AutomationProperties.HelpText="Saves power, load and temperatures every second while the app is open. After a hard reset, the last ones show here."
+                         Checked="Watch_Changed" Unchecked="Watch_Changed" />
       </WrapPanel>
       <TextBlock x:Name="Missing" Foreground="{x:Static c:Brand.Warn}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,8" Visibility="Collapsed"
                  ToolTip="HWiNFO64 with Shared Memory Support also works." />
@@ -28,6 +33,20 @@
       </StackPanel>
 
       <WrapPanel x:Name="Tiles" Margin="0,8,0,0" />
+
+      <!-- Power tab: each hard reset in the time range, with what Power watch saw last. -->
+      <StackPanel x:Name="CutsSection" Visibility="Collapsed" Margin="0,0,12,12">
+        <TextBlock Text="Hard resets" Style="{StaticResource SectionTitle}" Margin="0,12,0,10" />
+        <DataGrid x:Name="CutsTable" Style="{StaticResource Table}" c:Scrolling.PassWheelToPage="True"
+                  AutomationProperties.Name="Hard resets" VerticalScrollBarVisibility="Disabled">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Restart" Binding="{Binding When}" Width="150" />
+            <DataGridTextColumn Header="Last reading" Binding="{Binding Seen}" Width="170" />
+            <DataGridTextColumn Header="Verdict" Binding="{Binding What}" Width="130" />
+            <DataGridTextColumn Header="Readings" Binding="{Binding Before}" Width="*" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </StackPanel>
 
       <Border Style="{StaticResource Panel}" Margin="0,4,12,0">
         <StackPanel>

@@ -128,6 +128,7 @@ namespace IsItCooked.Pages
                 PreviousGpuCheck = before,
                 GpuChecks = State.GpuChecks,
                 GpuCheckMarkers = State.GpuCheckMarkers,
+                PowerCuts = State.PowerCuts,
             };
             try
             {

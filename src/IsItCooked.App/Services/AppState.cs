@@ -23,6 +23,8 @@ namespace IsItCooked.Services
             try { IsAdmin = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator); } catch { }
             // A check saved on any page joins the list, the findings and the timeline.
             Sensors.GpuCheckFinished += (r, path) => { if (path != null) ReloadGpuChecks(); };
+            // The hard-reset finding says "turn on Power watch" only while it's off.
+            Sensors.PropertyChanged += (s, e) => { if (e.PropertyName == nameof(SensorService.Watching) && inputs != null) Recompute(); };
         }
 
         public bool IsAdmin { get; }
@@ -42,6 +44,8 @@ namespace IsItCooked.Services
         public List<SystemChange> Changes { get; private set; } = new List<SystemChange>();
         /// <summary>The "since" ranges the range pickers offer (GPU driver, Windows upgrade, BIOS update).</summary>
         public List<TimeRange> SinceOptions { get; private set; } = new List<TimeRange>();
+        /// <summary>Every hard reset Windows still knows of, newest first, with what Power watch saw last (see <see cref="PowerWatch.Cuts"/>).</summary>
+        public List<PowerCut> PowerCuts { get; private set; } = new List<PowerCut>();
         /// <summary>Crashes stopped or started after a change, or null.</summary>
         public Insight Insight { get; private set; }
         /// <summary>The oldest log entry the scan read: how far back "everything" goes.</summary>
@@ -189,6 +193,7 @@ namespace IsItCooked.Services
                 Scanning = false;
                 if (!ok) return;
                 Inventory = inventory; Events = events; Dumps = dumps; Drives = drives; Changes = changes; inputs = found; HasScanned = true;
+                PowerCuts = found.PowerCuts ?? new List<PowerCut>();
                 LogStart = logStart;
                 ScannedAt = DateTime.Now;
                 OldestData = events.Where(e => e.Category != "Info").Select(e => e.Time).Concat(dumps.Select(d => d.CrashTime ?? d.FileTime))
@@ -216,6 +221,7 @@ namespace IsItCooked.Services
                 var cutoff = range.Cutoff(now);
                 var x = inputs.WithRange(cutoff);
                 x.Now = now;
+                x.PowerWatchOn = Sensors.Watching;
                 var found = FindingRules.Evaluate(x);
                 // The latest GPU check's warnings, while it's inside the range. A newer check without them clears them.
                 found.AddRange(GpuCheck.Findings(LatestGpuCheck, cutoff));

@@ -28,6 +28,8 @@ namespace IsItCooked
         /// <summary>Every saved GPU check (headers only) and its marker (main verdict), newest first.</summary>
         public IList<GpuCheckInfo> GpuChecks = new List<GpuCheckInfo>();
         public IList<GpuCheckMarker> GpuCheckMarkers = new List<GpuCheckMarker>();
+        /// <summary>The hard resets with what the power watch saw last (see <see cref="PowerWatch.Cuts"/>).</summary>
+        public IList<PowerCut> PowerCuts = new List<PowerCut>();
     }
 
     /// <summary>The plain-text report people attach to a bug report or send to a friend who knows PCs.</summary>
@@ -92,6 +94,14 @@ namespace IsItCooked
 
             sb.AppendLine().AppendLine("GPU CHECK (what held the graphics card back while gaming)");
             foreach (var line in GpuCheckLines(r, cutoff)) sb.AppendLine(line);
+
+            var cuts = (r.PowerCuts ?? new List<PowerCut>()).Where(c => c != null && c.Time >= cutoff).OrderByDescending(c => c.Time).ToList();
+            if (cuts.Count > 0)
+            {
+                sb.AppendLine().AppendLine("HARD RESETS (restart time, then the power watch's last readings before it)");
+                foreach (var c in cuts)
+                    sb.AppendLine(c.When + "  " + c.What.PadRight(13) + " " + (c.Last != null ? c.Last.Time.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "  " : "") + c.Before);
+            }
 
             sb.AppendLine().AppendLine("DRIVER, BIOS AND WINDOWS CHANGES (newest first)");
             var changes = (r.Changes ?? new List<SystemChange>()).OrderByDescending(c => c.Time).ToList();

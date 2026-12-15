@@ -38,6 +38,13 @@ namespace IsItCooked
             set { Updater.AutoCheck = value; }
         }
 
+        /// <summary>Power watch (Hardware &gt; Power) is on: it starts again with the app, so the next power cut is seen too.</summary>
+        public static bool PowerWatch
+        {
+            get { return Read("PowerWatch") == "1"; }
+            set { Write("PowerWatch", value ? "1" : "0"); }
+        }
+
         public static ThemeChoice ParseTheme(string value)
         {
             ThemeChoice t;

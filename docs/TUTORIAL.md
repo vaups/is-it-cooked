@@ -118,6 +118,25 @@ Rough guide for temperatures under heavy load (check your model's specs; some ru
 | NVMe SSD | under ~60 °C | 70 °C+ (it will slow down to protect itself) |
 | Hard drive | under ~45 °C | 50 °C+ |
 
+### Is it the power supply?
+
+A power supply has no sensor a program can read (only a few "digital" models with a USB data cable do; theirs show in the **Power** tab's sensor list). And when a PC cuts out, Windows has no time to log anything. So the app looks at two things instead:
+
+- **The rails.** The **Power** tab has a tile for **+12V**, **+5V** and **+3.3V**, as your motherboard measures them. Red means more than 5% off. Many boards measure only some of them; a tile without one shows **n/a**.
+- **Power watch.** Switch it on in the **Power** tab and keep the app open (minimised is fine). Every second it saves what the CPU and graphics card draw, how busy and how hot they are, and the rails. After the next hard reset, **Hard resets** on the same tab shows the last readings before the PC died, and a verdict:
+
+| Verdict | What it means | Try |
+|---|---|---|
+| **Under load** | It died while working hard. That's when a weak power supply or a loose power plug gives up. | Push the GPU and CPU power plugs fully in, at both ends. Lower the GPU power limit to 70%: if the resets stop, it's the power supply or a cable. Then try another power supply. |
+| **+12V dropped** | The +12V rail sagged right before the end. | The same. |
+| **Overheated** | The CPU or the graphics card was at its limit. | Check the cooler's pump and fans, the dust and the thermal paste. |
+| **At idle** | It died doing nothing. Load isn't the cause. | Plug the PC straight into the wall, update the BIOS, then try another power supply. |
+| **Froze** | Someone held the power button. A power supply doesn't do that. | Undo overclocks, run the CPU and memory tests. |
+
+**Last reading** is when the last sample was saved. A long gap to **Restart** is the time the PC was off. The verdict narrows it down; it can't prove a power supply is bad. Swapping in a known-good one is still the real test.
+
+Power watch stays on between starts until you switch it off. It writes about 1 MB to `%LOCALAPPDATA%\IsItCooked\PowerWatch` and deletes its file when you close the app: only a watch that was cut off is kept.
+
 ### Is the graphics card held back?
 
 Every scan also checks for four common reasons a graphics card runs slower than it should. If one is found, it shows in **What we found** and at the top of the **GPU** tab:
@@ -194,7 +213,7 @@ On the **Crashes & errors** page, rows marked **Crash dump** are blue screens. C
 Some other event types:
 
 - **Live kernel event** (for example `0x141`, `0x1B8`): Windows recorded a GPU hang or black screen and recovered. Not a crash by itself, but several in a row point at the graphics driver or card.
-- **Hard reset with no crash dump**: the PC froze or lost power and had to be switched off. Common causes are a hard freeze, a power cut, or a power supply shutting off under load.
+- **Hard reset with no crash dump**: the PC froze or lost power and had to be switched off. Common causes are a hard freeze, a power cut, or a power supply shutting off under load. [Power watch](#is-it-the-power-supply) tells them apart the next time it happens.
 
 Tick **App crashes** to list programs that crashed too. **Open dump...** reads a crash dump file you pick.
 
@@ -260,7 +279,7 @@ By default it installs to `%LocalAppData%\Programs\IsItCooked`, just for you. To
 
 ### Where things go
 
-Reports, sensor recordings and exported GPU checks go to your **Documents** folder. GPU checks are kept in `%LOCALAPPDATA%\IsItCooked\GpuChecks`, and the uninstaller removes them. Every file and setting the app writes, and when, is listed in [SECURITY.md](../SECURITY.md#what-it-writes).
+Reports, sensor recordings and exported GPU checks go to your **Documents** folder. GPU checks are kept in `%LOCALAPPDATA%\IsItCooked\GpuChecks` and Power watch's files in `%LOCALAPPDATA%\IsItCooked\PowerWatch`; the uninstaller removes both. Every file and setting the app writes, and when, is listed in [SECURITY.md](../SECURITY.md#what-it-writes).
 
 ### Command line
 
